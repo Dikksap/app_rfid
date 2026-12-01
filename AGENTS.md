@@ -44,7 +44,7 @@ Alur request: browser → Vite `:5173` → proxy `/api` → Express `:3000` → 
 | `backend/.env.example` | Daftar env yang dibaca backend | Menambah env baru |
 | `backend/Dockerfile` | Image dev backend (`node:22-alpine`, `npm ci`) | Menambah tool sistem di image |
 | `frontend/vite.config.js` | Proxy `/api`, `host`, `strictPort`, polling watcher | Mengubah target proxy / port |
-| `frontend/src/` | Kode React (`App.jsx`, `main.jsx`, CSS) | Fitur UI |
+| `frontend/src/` | Kode React; `App.jsx` = definisi route, `pages/` = Login/Register/Dashboard, `components/` = panel scan & registrasi, `lib/` = helper sesi + data barang lokal | Fitur UI |
 | `docker-compose.yml` | Service `db`, `backend`, `frontend` + volume | Menambah service / env / port |
 | `.env.example` (root) | Variabel yang dibaca Compose | Menambah variabel Compose |
 | `README.md` | Dokumentasi untuk manusia (Bahasa Indonesia) | Perubahan cara pakai |
@@ -383,6 +383,41 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 
 ---
 
+### [K-018] Halaman login di root frontend
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: runtime
+- **Path**: `frontend/src/pages/LoginPage.jsx`, `frontend/src/App.css`
+- **Isi**: Route `/` dirender `LoginPage` di `frontend/src/pages/LoginPage.jsx`: setelah `POST /api/auth/login` sukses, `saveSession` menyimpan `{ token, user }` di `localStorage` kunci `auth_session` lalu `navigate('/dashboard')`; bila sesi sudah ada, halaman langsung mengalihkan ke `/dashboard`. Helper sesi ada di `frontend/src/lib/session.js`. Pesan galat dari field `message` API ditampilkan dengan `role="alert"`, dan ada tautan "Daftar di sini" ke `/helper`.
+- **Verifikasi**: `grep -n "auth_session" frontend/src/lib/session.js` dan `docker compose exec frontend npm run lint && docker compose exec frontend npm run build`.
+- **Perubahan terakhir**: 2026-12-01 — sapaan + tombol Keluar di halaman login dihapus; login sekarang mengalihkan ke `/dashboard` (lihat K-020).
+
+---
+
+### [K-019] Routing React dan halaman register /helper
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: runtime
+- **Path**: `frontend/src/App.jsx`, `frontend/src/pages/RegisterPage.jsx`
+- **Isi**: `react-router-dom` ^7.18 dipasang dengan `BrowserRouter` di `frontend/src/main.jsx`; `App.jsx` memetakan `/` ke `LoginPage`, `/helper` ke `RegisterPage`, `/dashboard` ke `DashboardPage`, dan path lain diarahkan balik ke `/` via `<Navigate replace>`. `RegisterPage` mengirim `POST /api/users` (nama, email, password) lewat proxy Vite, memeriksa kecocokan konfirmasi password di klien, menampilkan field `message` dari API untuk 400/409/503, dan setelah 201 menampilkan panel sukses bertaut ke `/`.
+- **Verifikasi**: `grep -n 'path="/helper"' frontend/src/App.jsx` dan `curl -s -o /dev/null -w '%{http_code}' localhost:5173/helper` (200 karena SPA fallback Vite).
+- **Perubahan terakhir**: 2026-12-01 — route `/dashboard` ditambahkan (lihat K-020).
+
+---
+
+### [K-020] Dashboard scan & registrasi barang (frontend saja)
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: runtime
+- **Path**: `frontend/src/pages/DashboardPage.jsx`, `frontend/src/lib/barang.js`
+- **Isi**: Route `/dashboard` merender header (nama user + tombol Keluar) dan dua tab: `ScanBarangPanel` dan `RegistrasiBarangPanel` di `frontend/src/components/`. Tanpa `auth_session` di localStorage halaman mengalihkan ke `/`. Barang disimpan di localStorage kunci `barang_items` lewat `lib/barang.js`; scan mencocokkan kode dengan data lokal (badge "Terdaftar"/"Belum terdaftar") dan registrasi memvalidasi kode/nama wajib, stok bilangan bulat >= 0, serta kode unik. Kedua panel belum memanggil backend sama sekali.
+- **Verifikasi**: `grep -rn "fetch(" frontend/src/components` (harus kosong) dan `docker compose exec frontend npm run build`.
+
+---
+
 ## 8. Riwayat AGENTS.md
 
 | Tanggal | Operasi | Ringkasan |
@@ -393,3 +428,8 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 | 2026-12-01 | EDIT | K-014: hapus klaim "belum ada endpoint CRUD" setelah K-015 ditambahkan |
 | 2026-12-01 | ADD | K-016: `POST /api/auth/login` (bcrypt.compare + JWT); helper error dipindah ke `backend/lib/errors.js` |
 | 2026-12-01 | ADD | K-017: env `JWT_SECRET` / `JWT_EXPIRES_IN` di Compose dan file `.env.example` |
+| 2026-12-01 | ADD | K-018: halaman login di `frontend/src/App.jsx` (root `/`) yang memanggil `POST /api/auth/login` |
+| 2026-12-01 | ADD | K-019: routing `react-router-dom` + halaman register `/helper` (`POST /api/users`) |
+| 2026-12-01 | EDIT | K-018: login dipindah ke `pages/LoginPage.jsx` setelah routing ditambahkan |
+| 2026-12-01 | ADD | K-020: dashboard `/dashboard` dengan tab scan & registrasi barang (localStorage, tanpa backend) |
+| 2026-12-01 | EDIT | K-018 & K-019: login kini mengalihkan ke `/dashboard` dan route baru terdaftar |
