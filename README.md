@@ -124,3 +124,7 @@ user_id: {
 ```
 
 Relasi di level model didefinisikan lewat asosiasi di `backend/models/`, misalnya `User.hasMany(Post)` dan `Post.belongsTo(User)`. Perubahan skema selalu lewat migrasi — jangan pakai `sequelize.sync()`.
+
+## Untuk AI agent
+
+Instruksi kerja agent, konvensi wajib, resep tugas, dan knowledge base proyek ada di [AGENTS.md](AGENTS.md). Baca file tersebut sebelum mengubah kode, dan ikuti protokol di bagian 6 saat menambah, mengubah, atau menghapus knowledge.

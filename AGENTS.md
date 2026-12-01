@@ -1,0 +1,395 @@
+# AGENTS.md
+
+Panduan operasional untuk AI agent yang bekerja di repository ini.
+
+**Baca urutan ini sebelum mengubah apa pun:**
+
+1. Bagian 1–4 → pahami struktur, perintah, dan konvensi.
+2. Bagian 5 → pilih resep tugas yang sesuai.
+3. Bagian 6 → **wajib** dipatuhi saat menambah, mengubah, atau menghapus knowledge.
+4. Bagian 7 → knowledge base aktif. Anggap sebagai sumber kebenaran sampai terbukti bertentangan dengan kode.
+
+Jika isi dokumen ini bertentangan dengan kode, **kode yang menang**. Perbaiki dokumen dan catat alasannya (lihat 6.4).
+
+---
+
+## 1. Ringkasan proyek
+
+Monorepo berisi dua workspace Node.js yang independen (tidak ada root `package.json`, tidak ada npm workspaces), plus satu file Compose untuk development.
+
+| Bagian | Teknologi | Keterangan |
+| --- | --- | --- |
+| `backend/` | Express 5.1, ESM (`"type": "module"`), sequelize 6.37, driver `mariadb` 3.5, umzug 3.8, dotenv 18 | REST API, sumber migrasi database |
+| `frontend/` | React 19.3, Vite 8.4, oxlint 1.94 | SPA, dev server mem-proxy `/api` ke backend |
+| `docker-compose.yml` | MariaDB 11.4 + backend + frontend | Lingkungan dev utama |
+
+Tidak ada TypeScript, tidak ada CI, tidak ada Dockerfile produksi, tidak ada test suite.
+
+Alur request: browser → Vite `:5173` → proxy `/api` → Express `:3000` → Sequelize → MariaDB (service `db`).
+
+---
+
+## 2. Peta file
+
+| Path | Fungsi | Kapan disentuh |
+| --- | --- | --- |
+| `backend/app.js` | Bootstrap Express, definisi route, koneksi DB sebelum `listen` | Menambah endpoint |
+| `backend/config/database.js` | Instance Sequelize, opsi `define`, retry `connectDatabase()` | Menambah env DB, mengubah pool/opsi koneksi |
+| `backend/scripts/migrate.js` | Runner Umzug (`up` / `down` / `status`) | Menambah subperintah migrasi |
+| `backend/database/migrations/` | File migrasi (blueprint tabel + foreign key) | Setiap perubahan skema |
+| `backend/models/` | Model Sequelize + asosiasi (saat ini `user.js` + registry `index.js`) | Setelah membuat tabel |
+| `backend/routes/users.js` | Router CRUD `/api/users` + hashing `bcrypt` | Menambah endpoint user / auth |
+| `backend/routes/auth.js` | Router `POST /api/auth/login` + tanda tangan JWT | Menambah alur autentikasi |
+| `backend/lib/errors.js` | Helper `fail` / `failFromError` (400/401/409/503) | Mengubah bentuk respons error |
+| `backend/.env.example` | Daftar env yang dibaca backend | Menambah env baru |
+| `backend/Dockerfile` | Image dev backend (`node:22-alpine`, `npm ci`) | Menambah tool sistem di image |
+| `frontend/vite.config.js` | Proxy `/api`, `host`, `strictPort`, polling watcher | Mengubah target proxy / port |
+| `frontend/src/` | Kode React (`App.jsx`, `main.jsx`, CSS) | Fitur UI |
+| `docker-compose.yml` | Service `db`, `backend`, `frontend` + volume | Menambah service / env / port |
+| `.env.example` (root) | Variabel yang dibaca Compose | Menambah variabel Compose |
+| `README.md` | Dokumentasi untuk manusia (Bahasa Indonesia) | Perubahan cara pakai |
+| `.qoder/repowiki/` | Wiki & knowledge card **hasil generate tool** | **Jangan edit manual** — regenerate |
+
+---
+
+## 3. Perintah
+
+### Docker (jalur utama)
+
+```bash
+cp .env.example .env                # sekali saja
+docker compose up -d --build        # nyalakan db + backend + frontend
+docker compose logs -f backend
+docker compose stop                 # hentikan tanpa hapus container
+docker compose down                 # hapus container (volume tetap)
+docker compose down -v              # hapus container + data MariaDB
+docker compose exec backend npm run db:status
+docker compose exec db mariadb -uapp -psecret app
+```
+
+### Migrasi (dari `backend/`, atau lewat `docker compose exec backend ...`)
+
+```bash
+npm run db:migrate     # node scripts/migrate.js up
+npm run db:rollback    # node scripts/migrate.js down  (satu batch terakhir)
+npm run db:status      # daftar migrasi sudah/belum jalan
+```
+
+### Tanpa Docker
+
+```bash
+cd backend  && cp .env.example .env && npm install && npm run db:migrate && npm run dev
+cd frontend && npm install && npm run dev
+```
+
+### Port default
+
+| Layanan | Host | Container |
+| --- | --- | --- |
+| Frontend (Vite) | 5173 | 5173 |
+| Backend (Express) | 3000 | 3000 |
+| MariaDB | **3309** | 3306 |
+
+Port DB di host sengaja 3309: 3306/3307/3308 sudah dipakai MariaDB lokal dan project lain di mesin dev. **Jangan** mengembalikannya ke 3306.
+
+---
+
+## 4. Konvensi wajib
+
+- **ESM saja.** Semua file backend/frontend memakai `import`/`export`. Import relatif wajib menyertakan ekstensi `.js`.
+- **Gaya kode:** 2 spasi, tanpa titik koma, kutip tunggal, trailing comma pada literal multi-baris. Ikuti gaya file di sekitarnya.
+- **Bahasa:** komentar, pesan log, dan pesan error ditulis Bahasa Indonesia singkat. Komentar hanya untuk hal yang tidak jelas dari kode.
+- **Skema database hanya lewat migrasi.** Dilarang `sequelize.sync()` / `sync({ force: true })` di kode aplikasi.
+- **Migrasi bernama** `YYYYMMDDHHmmss-kebab-case.js`, diekspor sebagai `export async function up({ context: queryInterface })` dan `down` yang benar-benar membalik `up`.
+- **Kolom** memakai `snake_case` (opsi global `underscored: true`), PK `BIGINT.UNSIGNED` auto increment, dan `created_at`/`updated_at` `DATE` `allowNull: false` bila memakai timestamps.
+- **Env baru** harus ditambahkan di tiga tempat yang relevan: `backend/.env.example`, blok `environment` service terkait di `docker-compose.yml`, dan (bila dipakai Compose) `.env.example` root.
+- **Jangan pernah commit** file `.env` (sudah di-.gitignore) atau kredensial nyata.
+- **Dependency baru:** ubah `package.json` workspace terkait lewat npm, lalu commit `package.json` + `package-lock.json` bersamaan.
+
+---
+
+## 5. Resep tugas
+
+### 5.1 Menambah tabel + model + relasi
+
+1. Buat `backend/database/migrations/<timestamp>-create-<tabel>.js`.
+2. `up`: `queryInterface.createTable` dengan PK, kolom, dan `references` untuk foreign key.
+3. `down`: `dropTable` dengan urutan terbalik (tabel anak lebih dulu).
+4. Jalankan `npm run db:migrate`, lalu verifikasi dengan `SHOW CREATE TABLE`.
+5. Buat model di `backend/models/<nama>.js` (`sequelize.define(..., { tableName, underscored: true })`).
+6. Definisikan asosiasi di `backend/models/index.js` (`User.hasMany(Post)` / `Post.belongsTo(User)`). File ini belum ada — buat saat model pertama ditambahkan, dan ekspor semua model dari situ.
+
+### 5.2 Menambah endpoint yang butuh database
+
+1. Import model/`sequelize` dari jalur relatif ber-ekstensi `.js`.
+2. Handler `async` + `try/catch`; kegagalan DB dijawab `503` dengan `{ status: 'error', ... }` (ikuti pola `/api/health/database`).
+3. Semua endpoint di bawah prefix `/api`.
+4. Verifikasi: `curl -s localhost:3000/api/<endpoint>`.
+
+### 5.3 Menambah dependency
+
+- Di dalam container: `docker compose exec backend npm install <paket>` (masuk ke volume `backend_node_modules`), atau edit `package.json` lalu `docker compose build backend`.
+- Commit `package.json` dan `package-lock.json`. Jangan commit `node_modules`.
+
+### 5.4 Mengubah skema tabel yang sudah ada
+
+- Selalu buat migrasi **baru** (`addColumn`, `changeColumn`, `removeColumn`, `addIndex`). Jangan mengedit migrasi yang sudah pernah jalan.
+- Pengecualian: migrasi yang belum pernah dijalankan di environment mana pun (belum di-commit) boleh diperbaiki langsung setelah `db:rollback`.
+
+### 5.5 Reset database dev
+
+```bash
+docker compose down -v && docker compose up -d --build
+```
+
+Semua data hilang; migrasi dijalankan ulang otomatis oleh service `backend`.
+
+---
+
+## 6. Protokol maintenance knowledge
+
+Tujuan: knowledge tetap akurat, tidak duplikat, dan bisa dipakai agent lain tanpa menebak.
+
+### 6.1 Di mana knowledge disimpan
+
+| Lokasi | Peran | Boleh diedit agent? |
+| --- | --- | --- |
+| `AGENTS.md` bagian 7 | **Sumber utama** knowledge untuk agent | Ya, ikuti 6.2–6.5 |
+| `README.md` | Dokumentasi untuk manusia | Ya, jika cara pakai berubah |
+| `.qoder/repowiki/` | Wiki & knowledge card hasil generate tool | Tidak — regenerate lewat tool |
+
+### 6.2 Format entry (wajib)
+
+```md
+### [K-<nn>] <judul singkat, maksimal 60 karakter>
+
+- **Status**: aktif | deprecated
+- **Diverifikasi**: YYYY-MM-DD
+- **Topik**: struktur | runtime | skema | env | docker | workflow | pitfall
+- **Path**: `path/berkas` (opsional, maksimal 3)
+- **Isi**: 1–5 kalimat deklaratif dan spesifik. Sebut nama file/fungsi nyata, bukan "file konfigurasi".
+- **Verifikasi**: perintah atau `file:baris` yang membuktikan isi.
+- **Perubahan terakhir**: opsional — hanya bila mengubah keputusan, sebutkan alasan singkat.
+```
+
+Aturan isi:
+
+- Satu entry = satu topik. Jika satu entry membahas dua hal, pecah.
+- Berbasis bukti: harus ada `Verifikasi` yang bisa dijalankan ulang.
+- Tanpa opini, tanpa "sebaiknya", tanpa opini gaya. Aturan yang mengikat ditulis di bagian 4, bukan di knowledge.
+- Tanpa secret: password, token, kredensial nyata. Nilai dev seperti `secret` hanya boleh muncul sebagai contoh di `.env.example`.
+- Bahasa Indonesia, kalimat deklaratif, tanggal `YYYY-MM-DD`.
+
+### 6.3 Menambah knowledge (ADD)
+
+1. Pilih `Topik` yang sesuai; lihat daftar entry di bagian 7.
+2. Cek duplikat lebih dulu: `grep -n "<kata kunci>" AGENTS.md`.
+3. Bila topik sudah ada → **update** entry tersebut (6.4), jangan buat entry baru.
+4. Nomor baru = nomor terbesar + 1, tiga digit (`K-013` → `K-014`). Nomor tidak pernah dipakai ulang.
+5. Isi template 6.2 lengkap, termasuk `Verifikasi`. Set `Status: aktif` dan tanggal hari ini.
+6. Tempatkan di akhir daftar, di bawah `Topik` yang sama bila memungkinkan.
+7. Tambahkan satu baris di bagian 8.
+
+### 6.4 Mengubah knowledge (EDIT)
+
+- Verifikasi ulang klaim ke kode/perintah sebelum menulis. Jangan menyalin dari entry lama tanpa cek.
+- Perbarui `Isi` **dan** `Diverifikasi`. Jika keputusan/desain berubah, isi `Perubahan terakhir` dengan format `YYYY-MM-DD — <alasan>`.
+- Jika entry bertentangan dengan entry lain: pertahankan yang sesuai kode, ubah yang lain menjadi `deprecated` dengan `Perubahan terakhir` yang menunjuk penggantinya (`digantikan oleh K-0xx`).
+- Jangan pernah menghapus nomor saat mengedit.
+
+### 6.5 Menghapus knowledge (REMOVE)
+
+Urutkan dari yang paling aman:
+
+1. **Tidak berlaku lagi** (file dihapus, dependency diganti, keputusan dibatalkan) → jangan hapus barisnya. Ubah `Status: deprecated`, tambahkan `Perubahan terakhir: YYYY-MM-DD — <alasan>, pengganti: K-0xx atau "tidak ada"`.
+2. **Duplikat** → gabungkan isi ke entry yang dipertahankan (yang paling lengkap), lalu hapus entry duplikat dan catat nomornya di bagian 8.
+3. **Salah sejak awal** (klaim tidak pernah benar) → hapus entry, catat di bagian 8 bahwa nomor tersebut dibatalkan (void) dan mengapa.
+
+Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; perbaiki rujukannya.
+
+### 6.6 Validasi sebelum selesai (checklist)
+
+- [ ] Setiap entry baru/ubahan lolos verifikasi terhadap kode atau perintah nyata.
+- [ ] Tidak ada duplikat topik (`grep -n "<kata kunci utama>" AGENTS.md`).
+- [ ] Tidak ada secret atau path absolut milik mesin pribadi.
+- [ ] Nomor unik dan tidak dipakai ulang.
+- [ ] Bagian 3/4 diperbarui bila perintah atau konvensi ikut berubah.
+- [ ] Baris riwayat di bagian 8 ditambahkan untuk setiap operasi ADD/EDIT/REMOVE.
+
+---
+
+## 7. Knowledge base
+
+### [K-001] Dua workspace npm yang terpisah
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: struktur
+- **Path**: `backend/package.json`, `frontend/package.json`
+- **Isi**: Tidak ada `package.json` di root dan tidak ada konfigurasi npm workspaces. Setiap workspace punya `package.json`, `package-lock.json`, dan `node_modules` sendiri, sehingga `npm install` harus dijalankan per folder.
+- **Verifikasi**: `ls backend/package.json frontend/package.json; test ! -f package.json && echo "root tanpa manifest"`
+
+### [K-002] Stack dev dijalankan lewat Compose
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: docker
+- **Path**: `docker-compose.yml`
+- **Isi**: Service `db` (mariadb:11.4), `backend`, dan `frontend` dijalankan dari `docker compose up -d --build`. Source di-bind mount; `node_modules` disimpan di volume `backend_node_modules` dan `frontend_node_modules` agar tidak tertimpa host. Service `backend` menunggu `db` sehat (`condition: service_healthy`) sebelum start.
+- **Verifikasi**: `docker compose config --quiet && docker compose ps`
+
+### [K-003] Migrasi otomatis saat backend start
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: workflow
+- **Path**: `docker-compose.yml`
+- **Isi**: `command` service `backend` adalah `npm install && npm run db:migrate && npm run dev`. Migrasi berjalan sekali setiap container start, jadi perubahan file migrasi tidak otomatis dieksekusi oleh `node --watch`; jalankan `docker compose exec backend npm run db:migrate`.
+- **Verifikasi**: `docker compose logs backend | head -20`
+
+### [K-004] ORM Sequelize dengan dialect mariadb
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: skema
+- **Path**: `backend/config/database.js`
+- **Isi**: Instance Sequelize dibuat dengan `dialect: 'mariadb'` memakai driver npm `mariadb` (bukan `mysql2`). Opsi global: `underscored: true`, `charset: utf8mb4`, `collate: utf8mb4_unicode_ci`, `timezone` default `+00:00`. Koneksi memakai retry 15 kali dengan jeda 2 detik lewat `connectDatabase()`.
+- **Verifikasi**: `grep -nE "dialect|underscored|utf8mb4" backend/config/database.js`
+
+### [K-005] Migrasi dijalankan Umzug, riwayat di sequelize_meta
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: skema
+- **Path**: `backend/scripts/migrate.js`
+- **Isi**: Runner `backend/scripts/migrate.js` memakai `Umzug` + `SequelizeStorage` sehingga tabel `sequelize_meta` menyimpan nama migrasi yang sudah jalan. Pola file: `up`/`down` menerima `{ context: queryInterface }` dan dijalankan berurutan berdasarkan nama file.
+- **Verifikasi**: `docker compose exec db mariadb -uapp -psecret app -e "SHOW CREATE TABLE sequelize_meta\G"`
+
+### [K-006] Proxy API Vite dikonfigurasi lewat env
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: runtime
+- **Path**: `frontend/vite.config.js`
+- **Isi**: Target proxy `/api` diambil dari `VITE_API_PROXY_TARGET` (default `http://localhost:3000`); Compose mengisinya `http://backend:3000` karena nama service adalah hostname di jaringan Docker. Dev server memakai `host: true`, `strictPort: true`, port 5173, dan polling watcher aktif saat `VITE_USE_POLLING=true`.
+- **Verifikasi**: `grep -nE "VITE_API_PROXY_TARGET|strictPort" frontend/vite.config.js docker-compose.yml`
+
+### [K-007] Env Compose mengalahkan backend/.env
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: env
+- **Path**: `backend/config/database.js`, `backend/app.js`
+- **Isi**: `dotenv` dimuat tanpa override, sehingga variabel yang sudah di-set Compose (`DB_HOST: db`) menang atas isi `backend/.env`. Ini memungkinkan satu folder dipakai untuk Docker dan non-Docker tanpa mengubah file env; backend tetap terhubung ke `db:3306` walau `backend/.env` berisi `127.0.0.1`.
+- **Verifikasi**: `docker compose logs backend | grep "Terhubung ke database"`
+
+### [K-008] Service database memakai port host 3309
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: docker
+- **Path**: `.env.example`, `docker-compose.yml`
+- **Isi**: Port 3306 dipakai MariaDB lokal di host dan 3307/3308 dipakai container project lain, sehingga MariaDB container dipublikasikan di 3309 (`MARIADB_FORWARD_PORT`). Di dalam jaringan Docker backend selalu memakai `db:3306`.
+- **Verifikasi**: `ss -ltn | grep -E ":(3306|3307|3308|3309)"`
+
+### [K-009] Endpoint health backend
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: runtime
+- **Path**: `backend/app.js`
+- **Isi**: Tersedia `GET /api/health` (status proses), `GET /api/health/database` (memanggil `sequelize.authenticate()`, balas 503 saat gagal), dan `GET /api/hello` (contoh JSON). Backend hanya `listen` setelah `connectDatabase()` berhasil.
+- **Verifikasi**: `curl -s localhost:3000/api/health/database`
+
+### [K-010] Hot reload berbeda antara backend dan frontend
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: workflow
+- **Path**: `backend/package.json`, `frontend/vite.config.js`
+- **Isi**: Backend memakai `node --watch app.js` (restart proses saat file berubah, hanya file yang di-import). Frontend memakai Vite HMR dengan `server.watch.usePolling` dari `VITE_USE_POLLING` agar bind mount di container tetap terdeteksi. File baru yang belum di-import tidak memicu restart backend.
+- **Verifikasi**: `touch backend/app.js && docker compose logs backend --tail 5`
+
+### [K-011] Umzug 3.8 memakai tinyglobby, bukan paket glob
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: pitfall
+- **Path**: `backend/scripts/migrate.js`
+- **Isi**: Opsi `migrations.glob` di Umzug 3.8 di-resolve oleh `tinyglobby` yang sudah menjadi dependency internal, sehingga paket `glob` tidak perlu dipasang. Format nilai glob menerima array `[pattern, options]`, dipakai untuk menetapkan `cwd`.
+- **Verifikasi**: `grep -n "tinyglobby" backend/node_modules/umzug/lib/umzug.js`
+
+### [K-012] DELETE_RULE tidak ada di KEY_COLUMN_USAGE
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: pitfall
+- **Isi**: Untuk memeriksa aksi foreign key di MariaDB, kolom `DELETE_RULE` harus diambil dari `information_schema.REFERENTIAL_CONSTRAINTS` dan di-join ke `information_schema.KEY_COLUMN_USAGE` lewat `CONSTRAINT_NAME` + `CONSTRAINT_SCHEMA`. Query yang memilih `DELETE_RULE` dari `KEY_COLUMN_USAGE` gagal dengan `ERROR 1054`.
+- **Verifikasi**: `docker compose exec db mariadb -uapp -psecret app -e "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='app';"`
+
+### [K-013] Perubahan skema dilarang lewat sequelize.sync()
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: skema
+- **Path**: `backend/database/migrations/`
+- **Isi**: Sinkronisasi otomatis model ke database tidak dipakai di proyek ini karena tidak menghasilkan riwayat perubahan. Semua DDL ditulis manual sebagai file migrasi dengan `queryInterface`, sehingga perubahan skema selalu bisa di-rollback dan direview.
+- **Verifikasi**: `grep -rn "\.sync(" backend --exclude-dir=node_modules` (harus tidak ada hasil)
+
+---
+
+### [K-014] Tabel users dan model User
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: skema
+- **Path**: `backend/database/migrations/20261201100114-create-users.js`, `backend/models/user.js`
+- **Isi**: Tabel `users` dibuat lewat migrasi `20261201100114-create-users.js` dengan kolom `id` (`BIGINT.UNSIGNED` auto increment, PK), `nama` `VARCHAR(100)`, `email` `VARCHAR(255)` unik, `password` `VARCHAR(255)`, plus `created_at`/`updated_at`. Model `User` di `backend/models/user.js` memakai `tableName: 'users'` dan diekspor ulang dari `backend/models/index.js`.
+- **Verifikasi**: `docker compose exec db mariadb -uapp -psecret app -e "SHOW CREATE TABLE users\G"`
+- **Perubahan terakhir**: 2026-12-01 — kalimat "belum ada endpoint CRUD maupun hashing password" dihapus karena tidak lagi berlaku setelah `backend/routes/users.js` ditambahkan (lihat K-015).
+
+---
+
+### [K-015] Endpoint CRUD /api/users
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: runtime
+- **Path**: `backend/routes/users.js`, `backend/app.js`
+- **Isi**: Router `backend/routes/users.js` dipasang dengan `app.use('/api/users', usersRouter)` dan menyediakan `GET /`, `GET /:id`, `POST /`, `PUT /:id`, `DELETE /:id`. `password` di-hash `bcrypt` (10 salt rounds, dependency `bcrypt` ^6.0.0) dan tidak pernah ikut di respons karena semua query memakai `attributes: { exclude: ['password'] }` atau helper `toPublic`. Validasi input berjalan sebelum query (nama/email wajib teks, email di-lowercase, password minimal 8 karakter) dan membalas 400; email duplikat 409, id tidak ada 404, error DB lain termasuk koneksi putus 503 dengan `{ status: 'error', message }`.
+- **Verifikasi**: `curl -s -w '\n%{http_code}\n' -X POST localhost:3000/api/users -H 'Content-Type: application/json' -d '{"nama":"Tes","email":"tes@example.com","password":"rahasia123"}'` menghasilkan 201 tanpa field `password`; `docker compose stop db` lalu `curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/users` menghasilkan 503.
+
+---
+
+### [K-016] Endpoint login dan JWT
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: runtime
+- **Path**: `backend/routes/auth.js`, `backend/lib/errors.js`
+- **Isi**: `POST /api/auth/login` di `backend/routes/auth.js` mencari user berdasarkan `email` (di-lowercase), memverifikasi dengan `bcrypt.compare`, lalu membalas `{ status: 'ok', data: { token, user: { id, nama, email } } }`. Token JWT HS256 ditandatangani `process.env.JWT_SECRET` dengan klaim `sub` (id sebagai string), `email`, `nama`, dan masa berlaku `JWT_EXPIRES_IN` (default `1h`). Kredensial salah dibalas 401 `Email atau password salah` — sama untuk email tidak terdaftar; field kosong 400; kegagalan DB 503 lewat `failFromError` yang juga dipakai `backend/routes/users.js`.
+- **Verifikasi**: `curl -s -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' -d '{"email":"budi@example.com","password":"rahasia123"}'`, lalu `docker compose exec -e TOKEN=<token> backend node -e "import('jsonwebtoken').then(({default:jwt})=>console.log(jwt.verify(process.env.TOKEN, process.env.JWT_SECRET)))"`.
+
+---
+
+### [K-017] Env JWT_SECRET dan JWT_EXPIRES_IN
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-01
+- **Topik**: env
+- **Path**: `backend/.env.example`, `.env.example`, `docker-compose.yml`
+- **Isi**: Login membaca `JWT_SECRET` dan `JWT_EXPIRES_IN`; bila `JWT_SECRET` kosong, penandatanganan token melempar error sehingga endpoint membalas 503 `JWT_SECRET belum diatur`. Keduanya dideklarasikan di `backend/.env.example` dan `.env.example` root, serta diteruskan Compose ke service `backend` dengan fallback `dev-secret-change-me` dan `1h`.
+- **Verifikasi**: `grep -n "JWT_" backend/.env.example .env.example docker-compose.yml` dan `docker compose exec backend printenv JWT_SECRET`.
+
+---
+
+## 8. Riwayat AGENTS.md
+
+| Tanggal | Operasi | Ringkasan |
+| --- | --- | --- |
+| 2026-12-01 | ADD | Inisialisasi dokumen: struktur, konvensi, resep tugas, protokol knowledge, K-001…K-013 |
+| 2026-12-01 | ADD | K-014: tabel `users` (id, nama, email, password) + model `User` di `backend/models/` |
+| 2026-12-01 | ADD | K-015: endpoint CRUD `/api/users` dengan hashing `bcrypt` dan penanganan 503 |
+| 2026-12-01 | EDIT | K-014: hapus klaim "belum ada endpoint CRUD" setelah K-015 ditambahkan |
+| 2026-12-01 | ADD | K-016: `POST /api/auth/login` (bcrypt.compare + JWT); helper error dipindah ke `backend/lib/errors.js` |
+| 2026-12-01 | ADD | K-017: env `JWT_SECRET` / `JWT_EXPIRES_IN` di Compose dan file `.env.example` |
