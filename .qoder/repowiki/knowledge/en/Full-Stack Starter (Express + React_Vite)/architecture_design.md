@@ -1,0 +1,1 @@
+Two sibling applications share this workspace: `backend/` runs an Express server exposing health/hello endpoints, and `frontend/` is a Vite React SPA that proxies `/api` requests to `http://localhost:3000`. The root holds only shared metadata (`README.md`, `package-lock.json`) and no cross-child code — integration between the two sides is purely runtime via HTTP over localhost.

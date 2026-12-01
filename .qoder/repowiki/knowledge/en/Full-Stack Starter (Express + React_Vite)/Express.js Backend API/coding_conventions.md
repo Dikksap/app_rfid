@@ -1,0 +1,3 @@
+- Route handlers are defined inline in `app.js` using arrow functions with destructured `(request, response)` parameters.
+- Environment-driven configuration is read from `process.env` with a fallback default (e.g. `process.env.PORT || 3000`).
+- The server is initialized by creating an Express instance, attaching middleware via `app.use()`, then mounting routes before calling `app.listen()`.

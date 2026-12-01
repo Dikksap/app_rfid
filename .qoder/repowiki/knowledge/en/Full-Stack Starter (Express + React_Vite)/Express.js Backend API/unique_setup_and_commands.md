@@ -1,0 +1,1 @@
+Run `npm run dev` for hot-reloading via `node --watch app.js`; production start via `npm start`. Copy `.env.example` to `.env` and set `PORT` before running.

@@ -1,0 +1,20 @@
+{
+  "name": "express-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch app.js",
+    "start": "node app.js",
+    "db:migrate": "node scripts/migrate.js up",
+    "db:rollback": "node scripts/migrate.js down",
+    "db:status": "node scripts/migrate.js status"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "mariadb": "^3.5.5",
+    "sequelize": "^6.37.8",
+    "umzug": "^3.8.3"
+  }
+}

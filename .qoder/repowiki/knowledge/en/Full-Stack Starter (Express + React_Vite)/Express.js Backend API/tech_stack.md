@@ -1,0 +1,1 @@
+Node.js ES modules with Express 5.x and dotenv for configuration; dev server uses `node --watch` via the `dev` script.

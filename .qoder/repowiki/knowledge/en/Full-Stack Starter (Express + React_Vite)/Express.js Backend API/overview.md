@@ -1,0 +1,1 @@
+Minimal Node.js/Express server exposing health and hello endpoints, configured via environment variables for local development.

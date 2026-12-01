@@ -1,0 +1,1 @@
+Start the backend first (Express on port 3000), then run the frontend dev server so its proxy can reach the backend.

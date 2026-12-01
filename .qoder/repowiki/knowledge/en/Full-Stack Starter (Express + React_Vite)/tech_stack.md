@@ -1,0 +1,1 @@
+Node.js ecosystem powering both children; Express for the backend and Vite+React for the frontend, with the frontend's dev server proxying to the backend's port 3000.

@@ -1,0 +1,1 @@
+Vite-powered React frontend starter that boots a single-page app and proxies API calls to the Express backend on port 3000.

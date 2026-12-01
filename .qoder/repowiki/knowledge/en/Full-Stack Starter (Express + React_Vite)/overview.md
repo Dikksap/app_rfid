@@ -1,0 +1,1 @@
+Monorepo root wiring a Node/Express backend and a Vite/React frontend, with the frontend proxying API calls to the backend on port 3000.

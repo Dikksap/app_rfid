@@ -1,0 +1,2 @@
+- Component state uses React hooks (`useState`, `useEffect`) inside function components rather than class-based or external state libraries.
+- User-facing strings are written in Indonesian (e.g., 'Menghubungkan ke backend…', 'Backend terhubung'), keeping UI copy localized.

@@ -1,0 +1,1 @@
+React 19 with Vite 8 and `@vitejs/plugin-react`; linting via oxlint (`.oxlintrc.json`).

@@ -1,0 +1,1 @@
+- Each child is an independent npm project with its own dependencies and scripts rather than sharing code through the root.

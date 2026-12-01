@@ -1,0 +1,1 @@
+Run `npm run dev` to start the Vite dev server (serves on port 5173 by default) and proxy `/api/*` to a backend running at `http://localhost:3000`; `npm run build` produces the static bundle in `dist/`; `npm run lint` runs oxlint.
