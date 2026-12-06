@@ -16,6 +16,7 @@
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.3",
     "mariadb": "^3.5.5",
+    "mqtt": "^5.17.0",
     "sequelize": "^6.37.8",
     "umzug": "^3.8.3"
   }

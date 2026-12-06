@@ -6,35 +6,43 @@
 - [package.json](file://backend/package.json)
 - [database.js](file://backend/config/database.js)
 - [migrate.js](file://backend/scripts/migrate.js)
+- [auth.js](file://backend/routes/auth.js)
+- [users.js](file://backend/routes/users.js)
+- [user.js](file://backend/models/user.js)
+- [errors.js](file://backend/lib/errors.js)
+- [create-users.js](file://backend/database/migrations/20261201100114-create-users.js)
 </cite>
 
 ## Update Summary
 **Changes Made**
-- Added comprehensive database layer with Sequelize ORM configuration
-- Implemented connection pooling with configurable pool settings
-- Enhanced health check endpoints including database connectivity checks
-- Integrated Umzug migration system for schema version control
-- Updated server initialization to include database connection management
-- Added database environment variable configuration
+- Implemented complete JWT-based authentication system with bcrypt password hashing
+- Added comprehensive user management API with full CRUD operations
+- Created centralized error handling utilities for consistent error responses
+- Enhanced route organization with separate auth and users modules
+- Integrated security best practices including input validation and password encryption
+- Maintained existing health check endpoints while adding new authentication endpoints
 
 ## Table of Contents
 1. [Introduction](#introduction)
 2. [Project Structure](#project-structure)
 3. [Core Components](#core-components)
 4. [Architecture Overview](#architecture-overview)
-5. [Detailed Component Analysis](#detailed-component-analysis)
-6. [Database Layer Architecture](#database-layer-architecture)
-7. [Migration System](#migration-system)
-8. [Dependency Analysis](#dependency-analysis)
-9. [Performance Considerations](#performance-considerations)
-10. [Troubleshooting Guide](#troubleshooting-guide)
-11. [Conclusion](#conclusion)
+5. [Authentication System](#authentication-system)
+6. [User Management API](#user-management-api)
+7. [Error Handling Strategy](#error-handling-strategy)
+8. [Database Layer Architecture](#database-layer-architecture)
+9. [Migration System](#migration-system)
+10. [Dependency Analysis](#dependency-analysis)
+11. [Performance Considerations](#performance-considerations)
+12. [Security Considerations](#security-considerations)
+13. [Troubleshooting Guide](#troubleshooting-guide)
+14. [Conclusion](#conclusion)
 
 ## Introduction
-This document describes the Express.js backend architecture with comprehensive database integration using Sequelize ORM. The application includes server initialization, middleware configuration (including JSON parsing), route definitions, environment variable usage via dotenv, request handling flow, error handling strategies, database connection management, and schema migration capabilities. It also provides guidance on scalability and extension points for adding new endpoints.
+This document describes the Express.js backend architecture with comprehensive authentication and user management capabilities. The application includes server initialization, middleware configuration (including JSON parsing), modular route definitions, environment variable usage via dotenv, request handling flow, centralized error handling strategies, database connection management, and schema migration capabilities. The backend now features JWT-based authentication with bcrypt password hashing and complete user management functionality.
 
 ## Project Structure
-The backend is a Node.js application using Express 5 with ES modules and comprehensive database integration. The entry point is app.js, which initializes the Express application, configures middleware, defines routes, manages database connections, and starts the HTTP server. Dependencies are declared in package.json including database-related packages.
+The backend is a Node.js application using Express 5 with ES modules and comprehensive authentication capabilities. The entry point is app.js, which initializes the Express application, configures middleware, defines routes for health checks and authentication, manages database connections, and starts the HTTP server. Dependencies include authentication packages like JWT and bcrypt alongside database-related packages.
 
 ```mermaid
 graph TB
@@ -43,55 +51,66 @@ A --> C["Middleware: express.json()"]
 A --> D["Route: GET /api/health"]
 A --> E["Route: GET /api/health/database"]
 A --> F["Route: GET /api/hello"]
-A --> G["Database Connection Manager"]
-H["backend/config/database.js"] --> I["Sequelize Configuration"]
-H --> J["Connection Pool Settings"]
-H --> K["Database Connection Functions"]
-L["backend/scripts/migrate.js"] --> M["Umzug Migration System"]
-N["backend/package.json"] --> O["Dependencies: express, dotenv, sequelize, mariadb, umzug"]
-N --> P["Scripts: dev, start, db:migrate, db:rollback, db:status"]
+A --> G["Auth Router: /api/auth"]
+A --> H["Users Router: /api/users"]
+A --> I["Database Connection Manager"]
+J["backend/routes/auth.js"] --> K["JWT Authentication"]
+J --> L["bcrypt Password Hashing"]
+M["backend/routes/users.js"] --> N["CRUD Operations"]
+N --> O["Input Validation"]
+P["backend/models/user.js"] --> Q["Sequelize User Model"]
+R["backend/lib/errors.js"] --> S["Centralized Error Handling"]
+H["backend/config/database.js"] --> T["Sequelize Configuration"]
+U["backend/scripts/migrate.js"] --> V["Umzug Migration System"]
+W["backend/package.json"] --> X["Dependencies: express, dotenv, sequelize, mariadb, umzug, bcrypt, jsonwebtoken"]
 ```
 
 **Diagram sources**
-- [app.js:1-32](file://backend/app.js#L1-L32)
+- [app.js:1-37](file://backend/app.js#L1-L37)
+- [auth.js:1-49](file://backend/routes/auth.js#L1-L49)
+- [users.js:1-170](file://backend/routes/users.js#L1-L170)
+- [user.js:1-38](file://backend/models/user.js#L1-L38)
+- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
 - [database.js:1-50](file://backend/config/database.js#L1-L50)
 - [migrate.js:1-46](file://backend/scripts/migrate.js#L1-L46)
-- [package.json:1-21](file://backend/package.json#L1-L21)
+- [package.json:1-23](file://backend/package.json#L1-L23)
 
 **Section sources**
-- [app.js:1-32](file://backend/app.js#L1-L32)
-- [package.json:1-21](file://backend/package.json#L1-L21)
+- [app.js:1-37](file://backend/app.js#L1-L37)
+- [package.json:1-23](file://backend/package.json#L1-L23)
 
 ## Core Components
 - **Server Initialization**: Creates an Express application instance and reads the port from environment variables with a fallback default.
+- **Authentication System**: Implements JWT-based authentication with bcrypt password hashing for secure user authentication.
+- **User Management**: Provides comprehensive CRUD operations for user entities with proper validation and security measures.
 - **Database Integration**: Initializes Sequelize ORM with MariaDB dialect, connection pooling, and retry logic for database connectivity.
 - **Middleware Configuration**: Enables JSON body parsing globally using express.json().
-- **Enhanced Route Definitions**: Implements three GET endpoints:
-  - /api/health returns a simple status object.
-  - /api/health/database performs database connectivity checks with detailed status information.
-  - /api/hello returns a greeting message.
-- **Environment Variables**: Uses dotenv to load .env values at startup; PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_LOG, and DB_TIMEZONE are supported.
+- **Enhanced Route Definitions**: Implements health check endpoints and modular authentication/user management routes.
+- **Centralized Error Handling**: Provides consistent error response formatting and specific error type handling.
+- **Environment Variables**: Uses dotenv to load .env values at startup; PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_LOG, DB_TIMEZONE, JWT_SECRET, and JWT_EXPIRES_IN are supported.
 - **Lifecycle Management**: Starts database connections before listening on the configured port and logs the running URL.
 
 Key implementation references:
-- Server creation and port resolution: [app.js:5-6](file://backend/app.js#L5-L6)
-- Database import and connection: [app.js:3](file://backend/app.js#L3), [app.js:27](file://backend/app.js#L27)
-- JSON middleware setup: [app.js:8](file://backend/app.js#L8)
-- Health endpoint: [app.js:10-12](file://backend/app.js#L10-L12)
-- Database health endpoint: [app.js:14-21](file://backend/app.js#L14-L21)
-- Hello endpoint: [app.js:23-25](file://backend/app.js#L23-L25)
-- Server listen and logging: [app.js:29-31](file://backend/app.js#L29-L31)
+- Server creation and port resolution: [app.js:7-8](file://backend/app.js#L7-L8)
+- Database import and connection: [app.js:3](file://backend/app.js#L3), [app.js:32](file://backend/app.js#L32)
+- JSON middleware setup: [app.js:10](file://backend/app.js#L10)
+- Health endpoint: [app.js:12-14](file://backend/app.js#L12-L14)
+- Database health endpoint: [app.js:16-23](file://backend/app.js#L16-L23)
+- Hello endpoint: [app.js:25-27](file://backend/app.js#L25-L27)
+- Auth router mounting: [app.js:29](file://backend/app.js#L29)
+- Users router mounting: [app.js:30](file://backend/app.js#L30)
+- Server listen and logging: [app.js:34-36](file://backend/app.js#L34-L36)
 - dotenv import: [app.js:1](file://backend/app.js#L1)
 
 **Section sources**
-- [app.js:1-32](file://backend/app.js#L1-L32)
+- [app.js:1-37](file://backend/app.js#L1-L37)
 
 ## Architecture Overview
-The backend follows a comprehensive request-response pattern with integrated database management:
+The backend follows a comprehensive request-response pattern with integrated authentication and database management:
 - On startup, dotenv loads environment variables.
 - Express is initialized and JSON parsing middleware is registered.
 - Database connection is established with retry logic before starting the server.
-- Routes are defined for health checks (including database connectivity) and a hello response.
+- Routes are defined for health checks and mounted routers for authentication and user management.
 - The server listens on the configured port and responds to incoming requests.
 
 ```mermaid
@@ -102,6 +121,8 @@ participant JSONMW as "express.json()"
 participant Health as "GET /api/health"
 participant DBHealth as "GET /api/health/database"
 participant Hello as "GET /api/hello"
+participant Auth as "POST /api/auth/login"
+participant Users as "User Management"
 participant DBConn as "Database Connection"
 Note over App : Startup Sequence
 App->>App : Load dotenv/config
@@ -112,6 +133,8 @@ DBConn-->>App : Connection established
 App->>Health : Define route
 App->>DBHealth : Define route
 App->>Hello : Define route
+App->>Auth : Mount auth router
+App->>Users : Mount users router
 App->>App : Listen on PORT
 Note over Client,App : Request Flow
 Client->>App : GET /api/health
@@ -119,128 +142,148 @@ App->>JSONMW : Parse JSON bodies (if any)
 JSONMW-->>App : Continue
 App->>Health : Handle request
 Health-->>Client : { status : "ok" }
-Client->>App : GET /api/health/database
+Client->>App : POST /api/auth/login
+App->>JSONMW : Parse JSON bodies
+JSONMW-->>App : Continue
+App->>Auth : Handle authentication
+Auth->>DBConn : Verify user credentials
+DBConn-->>Auth : User data
+Auth-->>Client : { token, user }
+Client->>App : GET /api/users
 App->>JSONMW : Parse JSON bodies (if any)
 JSONMW-->>App : Continue
-App->>DBHealth : Handle request
-DBHealth->>DBConn : Test database connection
-DBConn-->>DBHealth : Connection status
-DBHealth-->>Client : { status : "ok", database : "connected" }
-Client->>App : GET /api/hello
-App->>JSONMW : Parse JSON bodies (if any)
-JSONMW-->>App : Continue
-App->>Hello : Handle request
-Hello-->>Client : { message : "Halo dari Express!" }
+App->>Users : Handle user request
+Users->>DBConn : Query database
+DBConn-->>Users : User data
+Users-->>Client : { status : "ok", data : [...] }
 ```
 
 **Diagram sources**
-- [app.js:1-32](file://backend/app.js#L1-L32)
+- [app.js:1-37](file://backend/app.js#L1-L37)
+- [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
+- [users.js:65-167](file://backend/routes/users.js#L65-L167)
 - [database.js:28-45](file://backend/config/database.js#L28-L45)
 
-## Detailed Component Analysis
+## Authentication System
 
-### Server Initialization and Environment Configuration
-- The application imports dotenv to load environment variables before creating the Express app.
-- The Express app instance is created and the port is resolved from process.env.PORT with a default fallback.
-- Database connection is established using the connectDatabase function before starting the server.
-- The server starts listening on the resolved port and logs the local URL.
+### JWT-Based Authentication
+The authentication system implements industry-standard JWT (JSON Web Tokens) for secure user authentication:
 
-References:
-- dotenv import and environment loading: [app.js:1](file://backend/app.js#L1)
-- Port resolution: [app.js:6](file://backend/app.js#L6)
-- Database connection: [app.js:27](file://backend/app.js#L27)
-- Server listen and log: [app.js:29-31](file://backend/app.js#L29-L31)
+- **Token Generation**: Creates signed JWT tokens containing user information (id, email, nama) with configurable expiration times.
+- **Password Security**: Uses bcrypt with 10 salt rounds for secure password hashing and comparison.
+- **Login Endpoint**: `/api/auth/login` accepts email and password, validates credentials, and returns JWT tokens.
+- **Environment Configuration**: Requires JWT_SECRET environment variable for token signing and supports JWT_EXPIRES_IN for token lifetime configuration.
+- **Error Handling**: Provides specific error messages for invalid credentials and missing required fields.
 
-**Section sources**
-- [app.js:1-6](file://backend/app.js#L1-L6)
-- [app.js:27-31](file://backend/app.js#L27-L31)
-
-### Middleware Configuration (JSON Parsing)
-- Global JSON body parsing is enabled via express.json(), allowing clients to send JSON payloads that will be parsed into req.body.
-
-Reference:
-- JSON middleware registration: [app.js:8](file://backend/app.js#L8)
-
-**Section sources**
-- [app.js:8](file://backend/app.js#L8)
-
-### Route Definition Patterns
-- Three GET routes are defined directly in the entry file:
-  - /api/health returns a JSON object indicating service status.
-  - /api/health/database performs database connectivity checks and returns detailed status information.
-  - /api/hello returns a JSON object with a greeting message.
-- Responses are structured as JSON objects using response.json().
-- Database health endpoint includes error handling with appropriate HTTP status codes.
-
-References:
-- Health route definition and response structure: [app.js:10-12](file://backend/app.js#L10-L12)
-- Database health route with error handling: [app.js:14-21](file://backend/app.js#L14-L21)
-- Hello route definition and response structure: [app.js:23-25](file://backend/app.js#L23-L25)
+Key implementation references:
+- Token signing function: [auth.js:9-19](file://backend/routes/auth.js#L9-L19)
+- Login endpoint implementation: [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
+- Password verification with bcrypt: [auth.js:32](file://backend/routes/auth.js#L32)
+- JWT secret validation: [auth.js:10-14](file://backend/routes/auth.js#L10-L14)
 
 ```mermaid
 flowchart TD
-Start(["Incoming Request"]) --> CheckPath{"Path matches?"}
-CheckPath --> |/api/health| Health["Return JSON { status: 'ok' }"]
-CheckPath --> |/api/health/database| DBHealth["Test DB Connection<br/>Return detailed status"]
-CheckPath --> |/api/hello| Hello["Return JSON { message: 'Halo dari Express!' }"]
-CheckPath --> |Other| NotFound["No matching route<br/>Express handles 404 by default"]
+Start(["POST /api/auth/login"]) --> Validate["Validate email & password"]
+Validate --> CheckFields{"Both fields present?"}
+CheckFields --> |No| Return400["Return 400 Bad Request"]
+CheckFields --> |Yes| FindUser["Find user by email"]
+FindUser --> UserFound{"User exists?"}
+UserFound --> |No| Return401["Return 401 Unauthorized"]
+UserFound --> |Yes| ComparePass["Compare passwords with bcrypt"]
+ComparePass --> PassMatch{"Password matches?"}
+PassMatch --> |No| Return401["Return 401 Unauthorized"]
+PassMatch --> |Yes| GenerateToken["Generate JWT token"]
+GenerateToken --> ReturnSuccess["Return {status: 'ok', data: {token, user}}"]
 ```
 
 **Diagram sources**
-- [app.js:10-25](file://backend/app.js#L10-L25)
+- [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
 
 **Section sources**
-- [app.js:10-25](file://backend/app.js#L10-L25)
+- [auth.js:1-49](file://backend/routes/auth.js#L1-L49)
 
-### Express Server Lifecycle
-- Startup sequence:
-  1. dotenv/config loads environment variables.
-  2. Express app instance is created.
-  3. JSON middleware is registered.
-  4. Database connection is established with retry logic.
-  5. Routes are defined.
-  6. Server begins listening on the configured port.
-- Request handling:
-  - Requests pass through global middleware (e.g., JSON parser).
-  - Router matches the path and invokes the corresponding handler.
-  - Handlers return JSON responses.
-  - Database health checks perform actual database connectivity tests.
+## User Management API
 
-References:
-- Lifecycle steps: [app.js:1-32](file://backend/app.js#L1-L32)
+### Comprehensive CRUD Operations
+The user management system provides complete CRUD (Create, Read, Update, Delete) operations with robust validation and security:
+
+- **List Users**: `GET /api/users` returns all users excluding password fields.
+- **Get User**: `GET /api/users/:id` retrieves a specific user by ID with validation.
+- **Create User**: `POST /api/users` creates new users with password hashing and field validation.
+- **Update User**: `PUT /api/users/:id` updates user fields with partial update support and password hashing.
+- **Delete User**: `DELETE /api/users/:id` removes users with proper existence checking.
+
+### Input Validation and Security
+- **Field Validation**: Comprehensive validation for nama (name), email, and password fields.
+- **Password Security**: Automatic bcrypt hashing for password fields during create and update operations.
+- **Data Sanitization**: Email normalization to lowercase and whitespace trimming.
+- **ID Validation**: Numeric ID validation with positive integer checking.
+- **Response Security**: Automatic exclusion of sensitive password fields from responses.
+
+Key implementation references:
+- User listing endpoint: [users.js:65-72](file://backend/routes/users.js#L65-L72)
+- User creation with validation: [users.js:94-111](file://backend/routes/users.js#L94-L111)
+- User update with partial updates: [users.js:113-146](file://backend/routes/users.js#L113-L146)
+- User deletion: [users.js:148-167](file://backend/routes/users.js#L148-L167)
+- Field validation helper: [users.js:23-63](file://backend/routes/users.js#L23-L63)
+- Password hashing utility: [users.js:104](file://backend/routes/users.js#L104), [users.js:138](file://backend/routes/users.js#L138)
+
+```mermaid
+flowchart TD
+Start(["User Management Request"]) --> RouteType{"Request Type"}
+RouteType --> |GET /| ListUsers["List all users<br/>Exclude password fields"]
+RouteType --> |GET /:id| GetUser["Get user by ID<br/>Validate ID format"]
+RouteType --> |POST /| CreateUser["Create user<br/>Hash password<br/>Validate all fields"]
+RouteType --> |PUT /:id| UpdateUser["Update user<br/>Partial updates<br/>Hash if password changed"]
+RouteType --> |DELETE /:id| DeleteUser["Delete user<br/>Verify existence"]
+ListUsers --> Success["Return {status: 'ok', data: [...]}"]
+GetUser --> Success
+CreateUser --> Success
+UpdateUser --> Success
+DeleteUser --> NoContent["Return 204 No Content"]
+```
+
+**Diagram sources**
+- [users.js:65-167](file://backend/routes/users.js#L65-L167)
 
 **Section sources**
-- [app.js:1-32](file://backend/app.js#L1-L32)
+- [users.js:1-170](file://backend/routes/users.js#L1-L170)
 
-### Error Handling Strategies
-- Current state: Basic error handling is implemented in the database health endpoint with try/catch blocks.
-- Default behavior:
-  - Unhandled synchronous errors propagate to Express's default error handler.
-  - Unknown routes result in a 404 response handled by Express.
-  - Database connection failures return 503 status with detailed error messages.
-- Recommended improvements:
-  - Add centralized error-handling middleware to standardize error responses.
-  - Implement validation and input sanitization where needed.
-  - Use try/catch around async operations and map errors to consistent error shapes.
+## Error Handling Strategy
 
-[No sources needed since this section provides general guidance]
+### Centralized Error Management
+The application implements a centralized error handling system that provides consistent error responses across all endpoints:
 
-### Scalability Considerations and Extension Points
-- Modularization:
-  - Split routes into separate files per feature and mount them under /api/* to keep app.js focused on configuration.
-- Middleware composition:
-  - Add logging, rate limiting, CORS, and security headers as reusable middleware.
-- Configuration management:
-  - Centralize environment-specific settings and validate required variables at startup.
-- Observability:
-  - Integrate structured logging and metrics collection for production readiness.
-- Horizontal scaling:
-  - Run multiple instances behind a reverse proxy or load balancer; ensure stateless design.
-- Database scaling:
-  - Leverage connection pooling for efficient resource utilization.
-  - Consider read replicas for read-heavy workloads.
+- **Standardized Format**: All errors follow a consistent `{status: 'error', message}` response format.
+- **Specific Error Types**: Handles different error types appropriately:
+  - `SequelizeUniqueConstraintError`: Returns 409 Conflict for duplicate emails.
+  - `SequelizeValidationError`: Returns 400 Bad Request with validation error details.
+  - Generic errors: Returns 503 Service Unavailable with error messages.
+- **Helper Functions**: Provides `fail()` for manual error responses and `failFromError()` for automatic error processing.
+- **Consistent Status Codes**: Maps database and validation errors to appropriate HTTP status codes.
 
-[No sources needed since this section provides general guidance]
+Key implementation references:
+- Error helper functions: [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
+- Unique constraint handling: [errors.js:6-8](file://backend/lib/errors.js#L6-L8)
+- Validation error handling: [errors.js:10-12](file://backend/lib/errors.js#L10-L12)
+- Default error handling: [errors.js:14](file://backend/lib/errors.js#L14)
+
+```mermaid
+flowchart TD
+Start(["Error Occurs"]) --> CheckType{"Error Type?"}
+CheckType --> |SequelizeUniqueConstraintError| Return409["Return 409 Conflict<br/>'Email sudah terdaftar'"]
+CheckType --> |SequelizeValidationError| Return400["Return 400 Bad Request<br/>Validation messages"]
+CheckType --> |Other Errors| Return503["Return 503 Service Unavailable<br/>Error message"]
+Return409 --> End(["Error Response"])
+Return400 --> End
+Return503 --> End
+```
+
+**Diagram sources**
+- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
+
+**Section sources**
+- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
 
 ## Database Layer Architecture
 
@@ -318,7 +361,7 @@ Available npm scripts:
 - [migrate.js:1-46](file://backend/scripts/migrate.js#L1-L46)
 
 ## Dependency Analysis
-The backend depends on Express, dotenv, Sequelize ORM, MariaDB driver, and Umzug for migrations. Scripts provide development, production, and database management entry points.
+The backend depends on Express, dotenv, Sequelize ORM, MariaDB driver, Umzug for migrations, bcrypt for password hashing, and JWT for authentication. Scripts provide development, production, and database management entry points.
 
 ```mermaid
 graph LR
@@ -327,6 +370,8 @@ P --> D2["dotenv"]
 P --> D3["sequelize"]
 P --> D4["mariadb"]
 P --> D5["umzug"]
+P --> D6["bcrypt"]
+P --> D7["jsonwebtoken"]
 A["app.js"] --> D1
 A --> D2
 A --> D3
@@ -334,16 +379,21 @@ M["scripts/migrate.js"] --> D5
 M --> D3
 C["config/database.js"] --> D3
 C --> D4
+AR["routes/auth.js"] --> D6
+AR --> D7
+UR["routes/users.js"] --> D6
 ```
 
 **Diagram sources**
-- [package.json:13-19](file://backend/package.json#L13-L19)
+- [package.json:13-21](file://backend/package.json#L13-L21)
 - [app.js:1-3](file://backend/app.js#L1-L3)
 - [database.js:1-2](file://backend/config/database.js#L1-L2)
 - [migrate.js:1-2](file://backend/scripts/migrate.js#L1-L2)
+- [auth.js:1-3](file://backend/routes/auth.js#L1-L3)
+- [users.js:1-2](file://backend/routes/users.js#L1-L2)
 
 **Section sources**
-- [package.json:1-21](file://backend/package.json#L1-L21)
+- [package.json:1-23](file://backend/package.json#L1-L23)
 - [app.js:1-3](file://backend/app.js#L1-L3)
 
 ## Performance Considerations
@@ -356,14 +406,34 @@ C --> D4
   - Query logging should be disabled in production (DB_LOG=false).
   - Consider database indexing strategies for frequently queried data.
   - Monitor connection pool utilization and adjust pool size based on workload.
+- **Authentication Performance**:
+  - JWT token generation is lightweight and stateless.
+  - bcrypt password hashing adds computational overhead but ensures security.
+  - Consider implementing token caching strategies for high-traffic applications.
 
-[No sources needed since this section provides general guidance]
+## Security Considerations
+
+### Authentication Security
+- **Password Hashing**: All passwords are hashed using bcrypt with 10 salt rounds before storage.
+- **JWT Security**: Tokens are signed with a secret key stored in environment variables.
+- **Input Validation**: Comprehensive validation prevents SQL injection and other common attacks.
+- **Sensitive Data Protection**: Password fields are automatically excluded from API responses.
+
+### Environment Security
+- **Secret Management**: JWT_SECRET must be set in environment variables for token signing.
+- **Database Credentials**: Database connection details should be managed securely through environment variables.
+- **Configuration Validation**: Application validates required environment variables at startup.
+
+**Section sources**
+- [auth.js:10-14](file://backend/routes/auth.js#L10-L14)
+- [users.js:104](file://backend/routes/users.js#L104)
+- [users.js:138](file://backend/routes/users.js#L138)
 
 ## Troubleshooting Guide
 - Port conflicts:
   - Ensure no other process binds to the same PORT; verify the value loaded from environment variables.
 - Missing environment variables:
-  - Confirm .env exists and contains PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD; dotenv is imported at the top of app.js.
+  - Confirm .env exists and contains PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET; dotenv is imported at the top of app.js.
 - JSON parsing issues:
   - Verify Content-Type is set to application/json when sending JSON payloads.
 - 404 responses:
@@ -372,15 +442,25 @@ C --> D4
   - Verify database credentials and network connectivity.
   - Check database server availability and firewall rules.
   - Review connection pool settings if experiencing connection exhaustion.
+- Authentication issues:
+  - Ensure JWT_SECRET is properly configured in environment variables.
+  - Verify bcrypt compatibility and password hashing consistency.
+  - Check token expiration settings (JWT_EXPIRES_IN).
+- User management issues:
+  - Validate email format and uniqueness constraints.
+  - Ensure password meets minimum length requirements (8 characters).
+  - Check database permissions for user operations.
 - Migration problems:
   - Ensure migration files are properly formatted and placed in the correct directory.
   - Check database permissions for migration operations.
   - Use `npm run db:status` to diagnose migration state.
 
 **Section sources**
-- [app.js:1-6](file://backend/app.js#L1-L6)
-- [app.js:10-25](file://backend/app.js#L10-L25)
+- [app.js:1-8](file://backend/app.js#L1-L8)
+- [app.js:12-30](file://backend/app.js#L12-L30)
 - [database.js:4-26](file://backend/config/database.js#L4-L26)
+- [auth.js:10-14](file://backend/routes/auth.js#L10-L14)
+- [users.js:23-63](file://backend/routes/users.js#L23-L63)
 
 ## Conclusion
-The backend is a comprehensive Express application with full database integration using Sequelize ORM. It demonstrates server initialization, JSON middleware, enhanced route definitions with database health checks, environment configuration, and schema migration capabilities. The application includes robust connection management with retry logic, connection pooling for performance optimization, and a complete migration system for schema version control. To evolve toward production readiness, consider modularizing routes, adding centralized error handling, observability, and advanced scaling patterns as outlined above.
+The backend is a comprehensive Express application with full authentication and user management capabilities using Sequelize ORM. It demonstrates server initialization, JSON middleware, enhanced route definitions with database health checks, environment configuration, schema migration capabilities, JWT-based authentication with bcrypt password hashing, and centralized error handling. The application includes robust connection management with retry logic, connection pooling for performance optimization, a complete migration system for schema version control, and comprehensive user management with proper security measures. To evolve toward production readiness, consider implementing rate limiting, advanced monitoring, and additional security layers as outlined above.

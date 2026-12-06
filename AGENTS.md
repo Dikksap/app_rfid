@@ -15,17 +15,20 @@ Jika isi dokumen ini bertentangan dengan kode, **kode yang menang**. Perbaiki do
 
 ## 1. Ringkasan proyek
 
-Monorepo berisi dua workspace Node.js yang independen (tidak ada root `package.json`, tidak ada npm workspaces), plus satu file Compose untuk development.
+Monorepo berisi dua workspace Node.js yang independen (tidak ada root `package.json`, tidak ada npm workspaces), plus satu file Compose untuk development (termasuk broker MQTT untuk monitoring RFID ESP32).
 
 | Bagian | Teknologi | Keterangan |
 | --- | --- | --- |
-| `backend/` | Express 5.1, ESM (`"type": "module"`), sequelize 6.37, driver `mariadb` 3.5, umzug 3.8, dotenv 18 | REST API, sumber migrasi database |
+| `backend/` | Express 5.1, ESM (`"type": "module"`), sequelize 6.37, driver `mariadb` 3.5, umzug 3.8, dotenv 18, mqtt 5.17 | REST API, SSE RFID, klien MQTT, sumber migrasi database |
 | `frontend/` | React 19.3, Vite 8.4, oxlint 1.94 | SPA, dev server mem-proxy `/api` ke backend |
-| `docker-compose.yml` | MariaDB 11.4 + backend + frontend | Lingkungan dev utama |
+| `docker-compose.yml` | MariaDB 11.4 + eclipse-mosquitto 2 + backend + frontend | Lingkungan dev utama |
+| `mqtt/` | `mosquitto.conf` | Konfigurasi broker MQTT dev |
 
 Tidak ada TypeScript, tidak ada CI, tidak ada Dockerfile produksi, tidak ada test suite.
 
 Alur request: browser → Vite `:5173` → proxy `/api` → Express `:3000` → Sequelize → MariaDB (service `db`).
+
+Alur RFID: ESP32 → broker `mqtt` `:1883` → `backend/lib/mqttBridge.js` → state memori `backend/lib/rfidStore.js` → SSE `/api/rfid/events` → `DashboardPage`.
 
 ---
 
@@ -37,14 +40,23 @@ Alur request: browser → Vite `:5173` → proxy `/api` → Express `:3000` → 
 | `backend/config/database.js` | Instance Sequelize, opsi `define`, retry `connectDatabase()` | Menambah env DB, mengubah pool/opsi koneksi |
 | `backend/scripts/migrate.js` | Runner Umzug (`up` / `down` / `status`) | Menambah subperintah migrasi |
 | `backend/database/migrations/` | File migrasi (blueprint tabel + foreign key) | Setiap perubahan skema |
-| `backend/models/` | Model Sequelize + asosiasi (saat ini `user.js` + registry `index.js`) | Setelah membuat tabel |
+| `backend/models/` | Model Sequelize (`user.js`, `warna.js`, `varian.js`, `helm.js`, `scanLog.js`) + asosiasi di `index.js` | Setelah membuat tabel |
 | `backend/routes/users.js` | Router CRUD `/api/users` + hashing `bcrypt` | Menambah endpoint user / auth |
 | `backend/routes/auth.js` | Router `POST /api/auth/login` + tanda tangan JWT | Menambah alur autentikasi |
 | `backend/lib/errors.js` | Helper `fail` / `failFromError` (400/401/409/503) | Mengubah bentuk respons error |
+| `backend/lib/mqttBridge.js` | Klien MQTT: subscribe telemetry/status, publish perintah scan | Mengubah topik / protokol perangkat |
+| `backend/lib/rfidStore.js` | State RFID di memori: tag unik, dedupe, aktivitas, kontrol scan | Mengubah logika pembacaan RFID |
+| `backend/routes/rfid.js` | Router `/api/rfid` (`data`, `events` SSE, `control`, `mode`, `reset`) | Menambah endpoint RFID |
+| `backend/lib/auth.js` | Middleware `requireAuth` (JWT Bearer atau `?token=`) | Mengubah aturan akses |
+| `backend/lib/helmService.js` | `processScan`: aturan tiga mode pencatatan helm + `scan_log` | Mengubah alur registrasi/finish good/muat |
+| `backend/routes/helm.js` | Router `/api/helm` (daftar, summary, registrasi, ubah, hapus) | Menambah endpoint data helm |
+| `backend/routes/master.js` | Factory `createMasterRouter` untuk `/api/warna` dan `/api/varian` | Menambah tabel master |
+| `backend/routes/scanLog.js` | Router `GET /api/scan-log` | Mengubah tampilan log scan |
+| `mqtt/mosquitto.conf` | Konfigurasi broker mosquitto dev | Mengubah listener / auth broker |
 | `backend/.env.example` | Daftar env yang dibaca backend | Menambah env baru |
 | `backend/Dockerfile` | Image dev backend (`node:22-alpine`, `npm ci`) | Menambah tool sistem di image |
 | `frontend/vite.config.js` | Proxy `/api`, `host`, `strictPort`, polling watcher | Mengubah target proxy / port |
-| `frontend/src/` | Kode React; `App.jsx` = definisi route, `pages/` = Login/Register/Dashboard, `components/` = panel scan & registrasi, `lib/` = helper sesi + data barang lokal | Fitur UI |
+| `frontend/src/` | Kode React; `App.jsx` = definisi route, `pages/` = Login/Register/Dashboard, `components/` = panel mode, registrasi helm, data helm, master, perangkat RFID; `lib/` = sesi, `api.js` (fetch + Bearer), klien RFID & helm | Fitur UI |
 | `docker-compose.yml` | Service `db`, `backend`, `frontend` + volume | Menambah service / env / port |
 | `.env.example` (root) | Variabel yang dibaca Compose | Menambah variabel Compose |
 | `README.md` | Dokumentasi untuk manusia (Bahasa Indonesia) | Perubahan cara pakai |
@@ -89,6 +101,7 @@ cd frontend && npm install && npm run dev
 | Frontend (Vite) | 5173 | 5173 |
 | Backend (Express) | 3000 | 3000 |
 | MariaDB | **3309** | 3306 |
+| MQTT (mosquitto) | 1883 (`MQTT_FORWARD_PORT`) | 1883 |
 
 Port DB di host sengaja 3309: 3306/3307/3308 sudah dipakai MariaDB lokal dan project lain di mesin dev. **Jangan** mengembalikannya ke 3306.
 
@@ -353,11 +366,12 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 ### [K-015] Endpoint CRUD /api/users
 
 - **Status**: aktif
-- **Diverifikasi**: 2026-12-01
+- **Diverifikasi**: 2026-12-05
 - **Topik**: runtime
 - **Path**: `backend/routes/users.js`, `backend/app.js`
-- **Isi**: Router `backend/routes/users.js` dipasang dengan `app.use('/api/users', usersRouter)` dan menyediakan `GET /`, `GET /:id`, `POST /`, `PUT /:id`, `DELETE /:id`. `password` di-hash `bcrypt` (10 salt rounds, dependency `bcrypt` ^6.0.0) dan tidak pernah ikut di respons karena semua query memakai `attributes: { exclude: ['password'] }` atau helper `toPublic`. Validasi input berjalan sebelum query (nama/email wajib teks, email di-lowercase, password minimal 8 karakter) dan membalas 400; email duplikat 409, id tidak ada 404, error DB lain termasuk koneksi putus 503 dengan `{ status: 'error', message }`.
-- **Verifikasi**: `curl -s -w '\n%{http_code}\n' -X POST localhost:3000/api/users -H 'Content-Type: application/json' -d '{"nama":"Tes","email":"tes@example.com","password":"rahasia123"}'` menghasilkan 201 tanpa field `password`; `docker compose stop db` lalu `curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/users` menghasilkan 503.
+- **Isi**: Router `backend/routes/users.js` dipasang dengan `app.use('/api/users', usersRouter)` dan menyediakan `GET /`, `GET /:id`, `POST /`, `PUT /:id`, `DELETE /:id`; hanya `POST /` yang publik (halaman `/helper`), sisanya memakai `requireAuth` (lihat K-026). `password` di-hash `bcrypt` (10 salt rounds, dependency `bcrypt` ^6.0.0) dan tidak pernah ikut di respons karena semua query memakai `attributes: { exclude: ['password'] }` atau helper `toPublic`. Validasi input berjalan sebelum query (nama/email wajib teks, email di-lowercase, password minimal 8 karakter) dan membalas 400; email duplikat 409, id tidak ada 404, error DB lain termasuk koneksi putus 503 dengan `{ status: 'error', message }`.
+- **Verifikasi**: `curl -s -w '\n%{http_code}\n' -X POST localhost:3000/api/users -H 'Content-Type: application/json' -d '{"nama":"Tes","email":"tes@example.com","password":"rahasia123"}'` menghasilkan 201 tanpa field `password`; `curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/users` tanpa token menghasilkan 401.
+- **Perubahan terakhir**: 2026-12-05 — GET/PUT/DELETE kini wajib login (KNF-05); verifikasi 503 tanpa token tidak lagi berlaku.
 
 ---
 
@@ -409,12 +423,80 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 
 ### [K-020] Dashboard scan & registrasi barang (frontend saja)
 
-- **Status**: aktif
+- **Status**: deprecated
 - **Diverifikasi**: 2026-12-01
 - **Topik**: runtime
 - **Path**: `frontend/src/pages/DashboardPage.jsx`, `frontend/src/lib/barang.js`
 - **Isi**: Route `/dashboard` merender header (nama user + tombol Keluar) dan dua tab: `ScanBarangPanel` dan `RegistrasiBarangPanel` di `frontend/src/components/`. Tanpa `auth_session` di localStorage halaman mengalihkan ke `/`. Barang disimpan di localStorage kunci `barang_items` lewat `lib/barang.js`; scan mencocokkan kode dengan data lokal (badge "Terdaftar"/"Belum terdaftar") dan registrasi memvalidasi kode/nama wajib, stok bilangan bulat >= 0, serta kode unik. Kedua panel belum memanggil backend sama sekali.
 - **Verifikasi**: `grep -rn "fetch(" frontend/src/components` (harus kosong) dan `docker compose exec frontend npm run build`.
+- **Perubahan terakhir**: 2026-12-05 — `ScanBarangPanel`, `RegistrasiBarangPanel`, dan `lib/barang.js` dihapus; `/dashboard` kini monitor RFID dari `server.js` lama, pengganti: K-022.
+
+---
+
+### [K-021] Broker MQTT mosquitto di Compose
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-05
+- **Topik**: docker
+- **Path**: `docker-compose.yml`, `mqtt/mosquitto.conf`
+- **Isi**: Service `mqtt` memakai image `eclipse-mosquitto:2` dengan `mqtt/mosquitto.conf` di-mount read-only: listener 1883, `allow_anonymous true`, `persistence false`. Port host diatur `MQTT_FORWARD_PORT` (default 1883) dan ESP32 mengarah ke IP host di port itu. Service `backend` bergantung pada `mqtt` dengan `condition: service_started` dan terhubung ke `mqtt://mqtt:1883`.
+- **Verifikasi**: `docker compose logs backend | grep "Bridge terhubung"`
+
+---
+
+### [K-022] Monitoring RFID: /api/rfid + SSE ke dashboard
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-05
+- **Topik**: runtime
+- **Path**: `backend/routes/rfid.js`, `backend/lib/rfidStore.js`, `frontend/src/pages/DashboardPage.jsx`
+- **Isi**: Seluruh router memakai `requireAuth` (K-026); `POST /mode` mengatur mode pencatatan helm (K-025). Isi `server.js` lama dipecah menjadi `backend/lib/mqttBridge.js` (subscribe `<base>/+/telemetry` dan `<base>/+/status`, publish `<base>/<device>/cmd` retained QoS 1), `backend/lib/rfidStore.js` (state memori tanpa tabel; hilang saat restart), dan `backend/routes/rfid.js` yang dipasang di `/api/rfid` dengan `GET /data`, `GET /events` (SSE, ping 20 detik), `POST /control` (`mode` single/multi/idle; 400 mode tak dikenal, 409 single saat multi), dan `POST /reset`. EPC di-uppercase dan dedupe per EPC dalam jendela 10 detik. `DashboardPage` mengambil snapshot lewat `frontend/src/lib/rfid.js` lalu mengikuti `EventSource('/api/rfid/events?token=...')`. `shutdown()` di `backend/app.js` memanggil `server.closeAllConnections()` karena stream SSE yang terbuka membuat restart `node --watch` menggantung.
+- **Verifikasi**: `docker compose exec mqtt mosquitto_pub -t rsv/rfid/esp1/telemetry -m '{"rfid":"E200ABC"}'` lalu `curl -s localhost:3000/api/rfid/data -H "Authorization: Bearer $TOKEN"` menampilkan tag `E200ABC`.
+- **Perubahan terakhir**: 2026-12-05 — router di-guard login, `POST /mode` ditambahkan, dan perbaikan shutdown SSE.
+
+---
+
+### [K-023] Env MQTT_URL, MQTT_TOPIC_BASE, RFID_OFFLINE_TIMEOUT_MS
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-05
+- **Topik**: env
+- **Path**: `backend/.env.example`, `.env.example`, `docker-compose.yml`
+- **Isi**: `backend/lib/mqttBridge.js` membaca `MQTT_URL` (default `mqtt://127.0.0.1:1883`; Compose mengisi `mqtt://mqtt:1883`) dan `MQTT_TOPIC_BASE` (default `rsv/rfid`). `backend/lib/rfidStore.js` membaca `RFID_OFFLINE_TIMEOUT_MS` (default 15000) untuk menentukan perangkat offline dan mengambil port broker dari `MQTT_URL`. `MQTT_FORWARD_PORT` hanya dipakai Compose untuk port host.
+- **Verifikasi**: `grep -nE "MQTT_|RFID_" backend/.env.example .env.example docker-compose.yml`
+
+---
+
+### [K-024] Tabel warna, varian, helm, scan_log
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-05
+- **Topik**: skema
+- **Path**: `backend/database/migrations/20261205100000-create-helm-tables.js`, `backend/models/index.js`
+- **Isi**: Migrasi `20261205100000-create-helm-tables.js` membuat `warna` (`nama` VARCHAR(50) unik), `varian` (`nama` VARCHAR(100) unik), `helm` (`epc` VARCHAR(64) unik, `warna_id`/`varian_id` FK RESTRICT, `status` ENUM `terdaftar`/`finish_good`/`keluar` ber-index, `registered_by` FK `users` SET NULL, `finish_good_at`, `keluar_at`), dan `scan_log` (`epc`, `mode`, `hasil` ENUM `diterima`/`ditolak`/`diabaikan`, `keterangan`, `helm_id` FK SET NULL, `device_id`, hanya `created_at`). Model memakai atribut camelCase (`warnaId`, `finishGoodAt`) yang dipetakan ke snake_case oleh `underscored: true`; asosiasi `Helm.belongsTo(Warna, as 'warna')`, `Helm.belongsTo(Varian, as 'varian')` ada di `backend/models/index.js`.
+- **Verifikasi**: `docker compose exec db mariadb -uapp -psecret app -e "SHOW CREATE TABLE helm\G"`
+
+---
+
+### [K-025] Alur processScan per mode pencatatan
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-05
+- **Topik**: runtime
+- **Path**: `backend/lib/helmService.js`, `backend/lib/rfidStore.js`, `backend/lib/mqttBridge.js`
+- **Isi**: `handleTelemetry` di `rfidStore.js` mengembalikan `{ epc, deviceId }` hanya untuk pembacaan yang lolos dedupe 10 detik, lalu `mqttBridge.js` memanggil `processScan`. Mode (`registrasi`/`finish_good`/`muat`) disimpan di memori lewat `setRecordMode`, yang juga mengosongkan jendela dedupe; tanpa mode, scan ditolak tanpa ditulis ke DB. Registrasi EPC baru mengisi `pendingEpc` hingga `POST /api/helm` menyimpannya; finish good dan muat memakai `Helm.update` bersyarat `where: { status }` sehingga pembacaan ulang menjadi `diabaikan`. Setiap hasil ditulis ke `scan_log` dan dikirim ke dashboard sebagai `lastScan` di snapshot SSE.
+- **Verifikasi**: pilih mode `finish_good` lewat `POST /api/rfid/mode`, publish EPC terdaftar dua kali (berselang >10 detik) → `GET /api/scan-log` berisi `diterima` lalu `diabaikan`.
+
+---
+
+### [K-026] Middleware requireAuth dan token SSE
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-05
+- **Topik**: runtime
+- **Path**: `backend/lib/auth.js`, `frontend/src/lib/api.js`
+- **Isi**: `requireAuth` memverifikasi JWT (`JWT_SECRET`) dari header `Authorization: Bearer` atau query `?token=` karena `EventSource` tidak bisa mengirim header; gagal → 401 lewat `fail`. Dipakai `/api/rfid`, `/api/helm`, `/api/warna`, `/api/varian`, `/api/scan-log`, dan `/api/users` kecuali `POST /`. Di frontend, `apiRequest` di `frontend/src/lib/api.js` menambahkan header Bearer dari `auth_session` dan pada 401 menghapus sesi lalu kembali ke `/`.
+- **Verifikasi**: `curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/helm` menghasilkan 401.
 
 ---
 
@@ -433,3 +515,11 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 | 2026-12-01 | EDIT | K-018: login dipindah ke `pages/LoginPage.jsx` setelah routing ditambahkan |
 | 2026-12-01 | ADD | K-020: dashboard `/dashboard` dengan tab scan & registrasi barang (localStorage, tanpa backend) |
 | 2026-12-01 | EDIT | K-018 & K-019: login kini mengalihkan ke `/dashboard` dan route baru terdaftar |
+| 2026-12-05 | ADD | K-021: service broker `mqtt` (eclipse-mosquitto 2) di Compose |
+| 2026-12-05 | ADD | K-022: monitoring RFID dari `server.js` dipindah ke `/api/rfid` + dashboard SSE |
+| 2026-12-05 | ADD | K-023: env `MQTT_URL`, `MQTT_TOPIC_BASE`, `RFID_OFFLINE_TIMEOUT_MS` |
+| 2026-12-05 | EDIT | K-020 deprecated (dashboard barang localStorage dihapus); bagian 1–3 ditambah MQTT/RFID |
+| 2026-12-05 | ADD | K-024: tabel `warna`, `varian`, `helm`, `scan_log` |
+| 2026-12-05 | ADD | K-025: alur `processScan` tiga mode pencatatan helm |
+| 2026-12-05 | ADD | K-026: middleware `requireAuth` + token SSE lewat query |
+| 2026-12-05 | EDIT | K-015 (users kini perlu login kecuali POST) dan K-022 (guard, `POST /mode`, perbaikan shutdown SSE) |

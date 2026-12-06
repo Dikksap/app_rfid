@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt'
 import { Router } from 'express'
+import { requireAuth } from '../lib/auth.js'
 import { fail, failFromError } from '../lib/errors.js'
 import { User } from '../models/index.js'
 
@@ -62,7 +63,7 @@ function readFields(body = {}, { partial }) {
   return { fields, password }
 }
 
-router.get('/', async (_request, response) => {
+router.get('/', requireAuth, async (_request, response) => {
   try {
     const users = await User.findAll({ attributes: WITHOUT_PASSWORD, order: [['id', 'ASC']] })
     response.json({ status: 'ok', data: users })
@@ -71,7 +72,7 @@ router.get('/', async (_request, response) => {
   }
 })
 
-router.get('/:id', async (request, response) => {
+router.get('/:id', requireAuth, async (request, response) => {
   const id = parseId(request.params.id)
 
   if (id === null) {
@@ -110,7 +111,7 @@ router.post('/', async (request, response) => {
   }
 })
 
-router.put('/:id', async (request, response) => {
+router.put('/:id', requireAuth, async (request, response) => {
   const id = parseId(request.params.id)
 
   if (id === null) {
@@ -145,7 +146,7 @@ router.put('/:id', async (request, response) => {
   }
 })
 
-router.delete('/:id', async (request, response) => {
+router.delete('/:id', requireAuth, async (request, response) => {
   const id = parseId(request.params.id)
 
   if (id === null) {

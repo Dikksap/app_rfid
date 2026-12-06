@@ -14,12 +14,13 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Perintah tersebut menyalakan tiga service:
+Perintah tersebut menyalakan empat service:
 
 | Service | Isi | URL di host |
 | --- | --- | --- |
 | `frontend` | Node 22 + Vite dev server | http://localhost:5173 |
 | `backend` | Node 22 + Express | http://localhost:3000 |
+| `mqtt` | eclipse-mosquitto 2 (broker MQTT) | `localhost:1883` (atur lewat `MQTT_FORWARD_PORT`) |
 | `db` | MariaDB 11.4 | `localhost:3309` (atur lewat `MARIADB_FORWARD_PORT`) |
 
 Source code di-mount ke container sehingga perubahan file langsung memicu reload (`node --watch` di backend, polling watcher di Vite). Migrasi database otomatis dijalankan setiap kali service `backend` start.
@@ -65,8 +66,46 @@ Buka URL yang ditampilkan Vite (biasanya `http://localhost:5173`). Frontend mema
 - `GET /api/health` — status backend
 - `GET /api/health/database` — status koneksi Sequelize ke MariaDB
 - `GET /api/hello` — contoh response JSON
+- `POST /api/auth/login` — login dan penerbitan JWT
+- `/api/users` — CRUD user (nama, email, password); `POST` publik untuk halaman daftar `/helper`, sisanya wajib login
+- `GET /api/rfid/data` — snapshot monitoring RFID terbaru
+- `GET /api/rfid/events?token=<jwt>` — stream SSE snapshot RFID (dipakai dashboard)
+- `POST /api/rfid/control` — kirim perintah scan `{ "mode": "single" | "multi" | "idle" }`
+- `POST /api/rfid/mode` — pilih mode pencatatan `{ "mode": "registrasi" | "finish_good" | "muat" | null }`
+- `POST /api/rfid/reset` — bersihkan statistik pembacaan RFID
+- `/api/helm` — `GET` daftar (filter `status`, cari `q`), `GET /summary`, `POST` registrasi `{ epc, warna_id, varian_id }`, `PATCH /:id`, `DELETE /:id` (hanya status terdaftar)
+- `/api/warna`, `/api/varian` — CRUD master (`{ nama }`)
+- `GET /api/scan-log` — log hasil pemindaian (filter `mode`, `hasil`, `limit`)
+
+Semua endpoint di atas kecuali health, hello, login, dan `POST /api/users` wajib mengirim `Authorization: Bearer <token>` dari login; tanpa token dijawab 401.
 
 Ubah `PORT` di `backend/.env` untuk memakai port backend yang berbeda.
+
+## Monitoring RFID via MQTT
+
+ESP32 mengirim data ke broker `mqtt` di port `1883` (host), lalu backend berlangganan topik berikut:
+
+| Topik | Arah | Isi |
+| --- | --- | --- |
+| `rsv/rfid/<device>/telemetry` | perangkat ke broker | JSON pembacaan: `rfid`, `rssi`, `pc`, `counter`, `scan`, `cmdSeq`, opsional `ip` |
+| `rsv/rfid/<device>/status` | perangkat ke broker | `online` / `offline` (last will) |
+| `rsv/rfid/<device>/cmd` | backend ke perangkat | `{ mode, single, seq }`, retained QoS 1 |
+
+Konfigurasi broker ada di `mqtt/mosquitto.conf` (anonim, tanpa persistence). Backend terhubung lewat env `MQTT_URL` (`mqtt://mqtt:1883` di Compose, `mqtt://127.0.0.1:1883` tanpa Docker) dan `MQTT_TOPIC_BASE` (default `rsv/rfid`).
+
+Statistik tag unik, riwayat pembacaan, dan status kontrol scan disimpan di memori proses backend, sehingga hilang saat backend restart. IP perangkat diambil dari field `ip` pada payload telemetry; bila perangkat tidak mengirimkannya dashboard menampilkan `-`.
+
+## Pencatatan helm
+
+Satu reader dipakai bergantian. Pilih mode di tab **Pemindaian** dashboard sebelum memindai:
+
+| Mode | Tag belum terdaftar | `terdaftar` | `finish_good` | `keluar` |
+| --- | --- | --- | --- | --- |
+| Registrasi | diterima → form warna & varian | ditolak | ditolak | ditolak |
+| Finish good | ditolak | → `finish_good` + waktu | diabaikan | ditolak |
+| Muat | ditolak | ditolak | → `keluar` + waktu | diabaikan |
+
+Setiap hasil (diterima/ditolak/diabaikan) dicatat di tabel `scan_log`. Perubahan status memakai update bersyarat sehingga satu helm hanya tercatat sekali. Tanpa mode aktif, tag yang terbaca tidak diproses. Mode disimpan di memori backend dan kembali kosong saat backend restart. Isi master warna dan varian di tab **Master data** sebelum registrasi.
 
 ## Database dan migrasi
 
