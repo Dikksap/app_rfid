@@ -29,12 +29,11 @@
 
 ## Update Summary
 **Changes Made**
-- Enhanced analytics endpoints with timezone-aware date calculations and optimized SQL aggregation queries
-- Updated `/api/helm/summary` endpoint to provide comprehensive dashboard statistics including daily metrics
-- Improved `/api/helm/trend` endpoint with configurable date ranges and timezone offset support
-- Integrated frontend OverviewTab component with real-time dashboard visualization capabilities
-- Added advanced query optimization for time-series data aggregation using Sequelize functions
-- Extended route definitions with analytical endpoints for business intelligence reporting
+- Enhanced RFID scanning workflow with new POST /api/rfid/scan endpoint supporting record mode selection and scan initiation
+- Improved session management in rfidStore.js with applyScanSession function for better state control
+- Added new GET /api/helm/resume endpoint for helmet production data aggregation by color and variant combinations
+- Updated RFID route definitions to support combined mode and action commands in single requests
+- Enhanced helmet analytics endpoints with comprehensive production tracking capabilities
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -59,7 +58,7 @@
 20. [Conclusion](#conclusion)
 
 ## Introduction
-This document describes the Express.js backend architecture with comprehensive MQTT broker integration, RFID state management, and helmet tracking capabilities. The application includes server initialization, middleware configuration (including JSON parsing), modular route definitions, environment variable usage via dotenv, request handling flow, centralized error handling strategies, database connection management, schema migration capabilities, and real-time communication through MQTT and SSE. The backend now features a complete helmet tracking system with RFID scanning, workflow management, real-time device communication, and advanced analytics endpoints for dashboard visualization with timezone-aware date calculations and optimized SQL queries.
+This document describes the Express.js backend architecture with comprehensive MQTT broker integration, RFID state management, and helmet tracking capabilities. The application includes server initialization, middleware configuration (including JSON parsing), modular route definitions, environment variable usage via dotenv, request handling flow, centralized error handling strategies, database connection management, schema migration capabilities, and real-time communication through MQTT and SSE. The backend now features a complete helmet tracking system with RFID scanning, enhanced workflow management with session-based operations, real-time device communication, and advanced analytics endpoints including production data aggregation for dashboard visualization.
 
 ## Project Structure
 The backend is a Node.js application using Express 5 with ES modules and comprehensive MQTT integration. The entry point is app.js, which initializes the Express application, configures middleware, defines routes for health checks and all business logic, manages database connections, starts MQTT bridge, and begins the HTTP server. Dependencies include MQTT client, authentication packages like JWT and bcrypt alongside database-related packages.
@@ -85,32 +84,36 @@ P --> Q["Helm Service Integration"]
 R["backend/lib/rfidStore.js"] --> S["In-Memory State Management"]
 R --> T["RFID Deduplication Logic"]
 R --> U["Activity Tracking"]
-V["backend/lib/helmService.js"] --> W["Helm Workflow Management"]
-V --> X["Status Transition Logic"]
-Y["backend/routes/rfid.js"] --> Y1["SSE Event Streaming"]
-Y --> Y2["Control Commands"]
-Z["backend/routes/helm.js"] --> Z1["Helm CRUD Operations"]
-Z --> Z2["Summary Statistics Endpoint"]
-Z --> Z3["Trend Analysis Endpoint"]
-AA["backend/models/helm.js"] --> BB["Helm Model Definition"]
-CC["backend/models/scanLog.js"] --> DD["Scan Log Model"]
-EE["backend/database/migrations/create-helm-tables.js"] --> FF["Database Schema Migration"]
-GG["backend/package.json"] --> HH["Dependencies: express, mqtt, sequelize, mariadb, umzug, bcrypt, jsonwebtoken"]
-II["frontend/src/components/OverviewTab.jsx"] --> JJ["Dashboard Visualization"]
-JJ --> KK["KPI Metrics Display"]
-JJ --> LL["Trend Chart Integration"]
-MM["frontend/src/lib/helm.js"] --> NN["API Client Functions"]
-NN --> OO["fetchSummary()"]
-NN --> PP["fetchTrend()"]
+R --> V["Session Management"]
+V --> W["applyScanSession Function"]
+W --> X["Record Mode Selection"]
+W --> Y["Scan Action Control"]
+Z["backend/routes/rfid.js"] --> Z1["SSE Event Streaming"]
+Z --> Z2["Control Commands"]
+Z --> Z3["Enhanced Scan Endpoint"]
+AA["backend/routes/helm.js"] --> AA1["Helm CRUD Operations"]
+AA --> AA2["Summary Statistics Endpoint"]
+AA --> AA3["Trend Analysis Endpoint"]
+AA --> AA4["Resume Production Data"]
+BB["backend/models/helm.js"] --> CC["Helm Model Definition"]
+DD["backend/models/scanLog.js"] --> EE["Scan Log Model"]
+FF["backend/database/migrations/create-helm-tables.js"] --> GG["Database Schema Migration"]
+HH["backend/package.json"] --> II["Dependencies: express, mqtt, sequelize, mariadb, umzug, bcrypt, jsonwebtoken"]
+JJ["frontend/src/components/OverviewTab.jsx"] --> KK["Dashboard Visualization"]
+KK --> LL["KPI Metrics Display"]
+KK --> MM["Trend Chart Integration"]
+NN["frontend/src/lib/helm.js"] --> OO["API Client Functions"]
+OO --> PP["fetchSummary()"]
+OO --> QQ["fetchTrend()"]
 ```
 
 **Diagram sources**
 - [app.js:1-62](file://backend/app.js#L1-L62)
 - [mqttBridge.js:1-130](file://backend/lib/mqttBridge.js#L1-L130)
-- [rfidStore.js:1-404](file://backend/lib/rfidStore.js#L1-L404)
+- [rfidStore.js:1-465](file://backend/lib/rfidStore.js#L1-L465)
 - [helmService.js:1-117](file://backend/lib/helmService.js#L1-L117)
-- [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
-- [helm.js:1-303](file://backend/routes/helm.js#L1-L303)
+- [rfid.js:1-142](file://backend/routes/rfid.js#L1-L142)
+- [helm.js:1-327](file://backend/routes/helm.js#L1-L327)
 - [helm.js:1-56](file://backend/models/helm.js#L1-L56)
 - [scanLog.js:1-52](file://backend/models/scanLog.js#L1-L52)
 - [create-helm-tables.js:1-127](file://backend/database/migrations/20261205100000-create-helm-tables.js#L1-L127)
@@ -125,14 +128,14 @@ NN --> PP["fetchTrend()"]
 ## Core Components
 - **Server Initialization**: Creates an Express application instance and reads the port from environment variables with a fallback default.
 - **MQTT Broker Integration**: Establishes bidirectional communication with ESP32 devices through MQTT protocol for real-time telemetry and command control.
-- **RFID State Management**: Maintains in-memory state for RFID tag tracking, deduplication, and activity logging with configurable timeouts and limits.
+- **Enhanced RFID State Management**: Maintains in-memory state for RFID tag tracking, deduplication, and activity logging with configurable timeouts, limits, and improved session management through applyScanSession function.
 - **Helmet Registration Service**: Implements complete workflow management for helmet lifecycle (registration → finish good → exit) with status transitions and validation.
 - **Authentication System**: Implements JWT-based authentication with bcrypt password hashing for secure user authentication.
 - **User Management**: Provides comprehensive CRUD operations for user entities with proper validation and security measures.
 - **Master Data Management**: Generic CRUD router for simple master tables (colors, variants) with validation and conflict handling.
 - **Real-time Communication**: Server-Sent Events (SSE) for live dashboard updates without polling.
 - **Database Integration**: Initializes Sequelize ORM with MariaDB dialect, connection pooling, and retry logic for database connectivity.
-- **Enhanced Route Definitions**: Implements health check endpoints and modular routers for all business logic including analytics endpoints with timezone-aware date calculations.
+- **Enhanced Route Definitions**: Implements health check endpoints and modular routers for all business logic including analytics endpoints with timezone-aware date calculations and production data aggregation.
 - **Centralized Error Handling**: Provides consistent error response formatting and specific error type handling.
 - **Environment Variables**: Uses dotenv to load .env values at startup; PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_LOG, DB_TIMEZONE, JWT_SECRET, JWT_EXPIRES_IN, MQTT_URL, MQTT_TOPIC_BASE, RFID_OFFLINE_TIMEOUT_MS are supported.
 - **Lifecycle Management**: Starts database connections, MQTT bridge, and SSE ping services before listening on the configured port.
@@ -159,7 +162,7 @@ The backend follows a comprehensive request-response pattern with integrated aut
 - Express is initialized and JSON parsing middleware is registered.
 - Database connection is established with retry logic before starting the server.
 - MQTT bridge connects to broker and subscribes to device topics.
-- Routes are defined for health checks and mounted routers for all business logic including analytics endpoints with timezone-aware date calculations.
+- Routes are defined for health checks and mounted routers for all business logic including analytics endpoints with timezone-aware date calculations and production data aggregation.
 - SSE ping service starts for real-time dashboard updates.
 - The server listens on the configured port and responds to incoming requests.
 
@@ -201,13 +204,20 @@ App->>JSONMW : Parse JSON bodies (if any)
 JSONMW-->>App : Continue
 App->>Health : Handle request
 Health-->>Client : { status : "ok" }
-Note over Client,Analytics : Analytics Requests with Timezone Support
+Note over Client,Analytics : Enhanced Analytics Requests
 Client->>App : GET /api/helm/summary?sejak=ISO_DATE
 App->>Analytics : Process summary query with timezone-aware dates
 Analytics-->>Client : { total, per_status, daily_counts }
+Client->>App : GET /api/helm/resume
+App->>Analytics : Process production data aggregation
+Analytics-->>Client : { total, items : [{warna, varian, counts}] }
 Client->>App : GET /api/helm/trend?hari=7&offset=-420
 App->>Analytics : Process trend query with timezone offset
 Analytics-->>Client : { hari, items : [{tanggal, finishGood, keluar}] }
+Note over Client,RFID : Enhanced RFID Scanning
+Client->>App : POST /api/rfid/scan {mode, action}
+App->>RFID : Apply scan session with record mode
+RFID-->>Client : {recordMode, scanMode, commandSeq}
 Note over MQTT,Device : MQTT Communication
 Device->>MQTT : Publish telemetry/status
 MQTT->>App : Forward to subscribed topics
@@ -277,8 +287,8 @@ Broadcast --> WaitMessage
 
 ## RFID State Management
 
-### In-Memory State Engine
-The RFID store maintains comprehensive state for RFID tag tracking and device communication:
+### Enhanced In-Memory State Engine
+The RFID store maintains comprehensive state for RFID tag tracking and device communication with improved session management:
 
 - **Tag Indexing**: Maps unique EPC codes to statistics including RSSI, PC values, and timestamps.
 - **Deduplication Logic**: Prevents duplicate RFID reads within configurable time windows per EPC.
@@ -286,6 +296,7 @@ The RFID store maintains comprehensive state for RFID tag tracking and device co
 - **Device Status**: Tracks device online/offline status with timeout-based offline detection.
 - **Command State**: Manages scan mode control (single/multi/idle) with sequence numbering.
 - **Record Mode**: Supports different recording modes (registrasi, finish_good, muat) for helmet workflow.
+- **Session Management**: New applyScanSession function handles combined record mode selection and scan initiation in single requests.
 - **Statistics Collection**: Tracks total packets, reads, duplicates, and unique tag counts.
 
 Key implementation references:
@@ -295,6 +306,7 @@ Key implementation references:
 - Activity tracking: [rfidStore.js:233-242](file://backend/lib/rfidStore.js#L233-L242)
 - Command state: [rfidStore.js:32-36](file://backend/lib/rfidStore.js#L32-L36)
 - Record mode: [rfidStore.js:42-47](file://backend/lib/rfidStore.js#L42-L47)
+- Session management: [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
 
 ```mermaid
 flowchart TD
@@ -314,13 +326,21 @@ UpdateHeartbeat --> BroadcastState["Broadcast State Change"]
 IncrementDuplicates --> BroadcastState
 TrimActivities --> BroadcastState
 BroadcastState --> End(["State Updated"])
+Start2(["Enhanced Scan Session"]) --> ValidateMode["Validate Record Mode"]
+ValidateMode --> ValidateAction["Validate Scan Action"]
+ValidateAction --> SetRecordMode["Set Record Mode if Changed"]
+SetRecordMode --> ClearSession["Clear Session Data"]
+ClearSession --> ResetDedupe["Reset Dedupe Window"]
+ResetDedupe --> SetScanCommand["Set Scan Command"]
+SetScanCommand --> BroadcastState
 ```
 
 **Diagram sources**
 - [rfidStore.js:127-273](file://backend/lib/rfidStore.js#L127-L273)
+- [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
 
 **Section sources**
-- [rfidStore.js:1-404](file://backend/lib/rfidStore.js#L1-L404)
+- [rfidStore.js:1-465](file://backend/lib/rfidStore.js#L1-L465)
 
 ## Helmet Registration Service
 
@@ -486,8 +506,8 @@ The backend implements SSE for real-time dashboard updates without polling:
 
 Key implementation references:
 - SSE client management: [rfid.js:18-37](file://backend/routes/rfid.js#L18-37)
-- Event streaming endpoint: [rfid.js:54-70](file://backend/routes/rfid.js#L54-70)
-- Ping service: [rfid.js:39-47](file://backend/routes/rfid.js#L39-47)
+- Event streaming endpoint: [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
+- Ping service: [rfid.js:39-47](file://backend/routes/rfid.js#L39-L47)
 
 ```mermaid
 sequenceDiagram
@@ -512,11 +532,11 @@ SSE->>Store : Unsubscribe listener
 ```
 
 **Diagram sources**
-- [rfid.js:18-70](file://backend/routes/rfid.js#L18-70)
+- [rfid.js:18-70](file://backend/routes/rfid.js#L18-L70)
 - [rfidStore.js:51-74](file://backend/lib/rfidStore.js#L51-L74)
 
 **Section sources**
-- [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
+- [rfid.js:1-142](file://backend/routes/rfid.js#L1-L142)
 
 ## Analytics and Dashboard Endpoints
 
@@ -535,6 +555,21 @@ Key implementation references:
 - Date calculation helper: [helm.js:19-31](file://backend/routes/helm.js#L19-L31)
 - Status grouping logic: [helm.js:87-91](file://backend/routes/helm.js#L87-L91)
 
+### New Resume Production Data Endpoint
+The `/api/helm/resume` endpoint provides comprehensive production data aggregation by color and variant combinations:
+
+- **Product-Level Aggregation**: Groups helmet data by warna (color) and varian (variant) combinations.
+- **Complete Product Coverage**: Includes all master data combinations even those without production data.
+- **Status Breakdown**: Provides detailed counts for each status (terdaftar, finish_good, keluar) per product combination.
+- **Sorted Results**: Returns products sorted by total count descending, then alphabetically by color and variant names.
+- **Efficient Querying**: Uses parallel Promise.all() calls for colors, variants, and grouped counts.
+- **Comprehensive Response**: Returns both individual item details and aggregate totals.
+
+Key implementation references:
+- Resume endpoint: [helm.js:107-168](file://backend/routes/helm.js#L107-L168)
+- Product mapping logic: [helm.js:117-152](file://backend/routes/helm.js#L117-L152)
+- Sorting and aggregation: [helm.js:154-164](file://backend/routes/helm.js#L154-L164)
+
 ### Advanced Trend Analysis Endpoint
 The `/api/helm/trend` endpoint provides daily trend analysis for dashboard visualization with timezone offset support:
 
@@ -546,9 +581,24 @@ The `/api/helm/trend` endpoint provides daily trend analysis for dashboard visua
 - **Timeline Building**: Constructs complete timeline array with zero-filled dates for missing data points.
 
 Key implementation references:
-- Trend endpoint: [helm.js:185-222](file://backend/routes/helm.js#L185-L222)
-- Date calculation helpers: [helm.js:158-183](file://backend/routes/helm.js#L158-L183)
-- SQL aggregation: [helm.js:169-179](file://backend/routes/helm.js#L169-L179)
+- Trend endpoint: [helm.js:199-236](file://backend/routes/helm.js#L199-L236)
+- Date calculation helpers: [helm.js:182-197](file://backend/routes/helm.js#L182-L197)
+- SQL aggregation: [helm.js:183-193](file://backend/routes/helm.js#L183-L193)
+
+### Enhanced RFID Scanning Endpoint
+The `/api/rfid/scan` endpoint provides enhanced scanning workflow with combined record mode selection and scan initiation:
+
+- **Combined Operations**: Accepts both record mode and scan action in single request for atomic operations.
+- **Record Mode Validation**: Validates against supported modes (registrasi, finish_good, muat).
+- **Scan Action Control**: Supports single, multi, and idle scan actions with proper state management.
+- **Session Management**: Clears previous session data and resets deduplication windows for new sessions.
+- **Immediate Feedback**: Returns current state including record mode, scan mode, pending status, and command sequence.
+- **Error Handling**: Provides specific error messages for invalid modes or actions.
+
+Key implementation references:
+- Scan endpoint: [rfid.js:98-120](file://backend/routes/rfid.js#L98-L120)
+- Session application: [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
+- Response structure: [rfid.js:111-119](file://backend/routes/rfid.js#L111-L119)
 
 ### Frontend Integration
 The backend analytics endpoints integrate seamlessly with the frontend OverviewTab component:
@@ -565,14 +615,20 @@ Key implementation references:
 
 ```mermaid
 flowchart TD
-Start(["Analytics Request"]) --> RouteType{"Endpoint Type"}
+Start(["Enhanced Analytics Request"]) --> RouteType{"Endpoint Type"}
 RouteType --> |GET /summary| Summary["Process Summary Query"]
+RouteType --> |GET /resume| Resume["Process Production Data Aggregation"]
 RouteType --> |GET /trend| Trend["Process Trend Query"]
 Summary --> GetSince["Calculate since date with startOfToday()"]
 GetSince --> AggregateStatus["Group by status with COUNT()"]
 AggregateStatus --> CalculateDaily["Count daily metrics with WHERE clause"]
 CalculateDaily --> BuildResponse["Build summary response with total and perStatus"]
 BuildResponse --> ReturnSummary["Return {total, perStatus, finishGoodHariIni, keluarHariIni}"]
+Resume --> GetColors["Fetch all colors and variants"]
+GetColors --> GroupByProduct["Group helmets by warna+varian"]
+GroupByProduct --> BuildItems["Build items with status breakdown"]
+BuildItems --> SortProducts["Sort by total desc, then alpha"]
+SortProducts --> ReturnResume["Return {total, items: [{warna, varian, counts}]}"]
 Trend --> ValidateParams["Validate hari (1-90) & offset (-840-840)"]
 ValidateParams --> CalculateRange["Calculate date range with timezone offset"]
 CalculateRange --> QueryAggregates["Query daily aggregates with fn('DATE', ...)"]
@@ -581,14 +637,18 @@ BuildTimeline --> ReturnTrend["Return {hari, items: [{tanggal, finishGood, kelua
 ```
 
 **Diagram sources**
-- [helm.js:77-222](file://backend/routes/helm.js#L77-L222)
+- [helm.js:77-236](file://backend/routes/helm.js#L77-L236)
+- [rfid.js:98-120](file://backend/routes/rfid.js#L98-L120)
+- [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
 - [OverviewTab.jsx:70-105](file://frontend/src/components/OverviewTab.jsx#L70-L105)
 - [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
 
-**Updated** Enhanced analytics endpoints with timezone-aware date calculations, optimized SQL queries, and comprehensive frontend integration for real-time dashboard visualization.
+**Updated** Enhanced analytics endpoints with timezone-aware date calculations, optimized SQL queries, comprehensive frontend integration for real-time dashboard visualization, new production data aggregation endpoint, and improved RFID scanning workflow with session management.
 
 **Section sources**
-- [helm.js:77-222](file://backend/routes/helm.js#L77-L222)
+- [helm.js:77-236](file://backend/routes/helm.js#L77-L236)
+- [rfid.js:98-120](file://backend/routes/rfid.js#L98-L120)
+- [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
 - [OverviewTab.jsx:70-105](file://frontend/src/components/OverviewTab.jsx#L70-L105)
 - [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
 
@@ -622,7 +682,7 @@ The application implements robust database connection management with retry logi
 Connection management references:
 - Retry logic implementation: [database.js:28-45](file://backend/config/database.js#L28-45)
 - Connection testing: [database.js:31](file://backend/config/database.js#L31)
-- Connection cleanup: [database.js:47-49](file://backend/config/database.js#L47-49)
+- Connection cleanup: [database.js:47-49](file://backend/config/database.js#L47-L49)
 
 ```mermaid
 flowchart TD
@@ -763,7 +823,7 @@ FT["frontend/src/components/OverviewTab.jsx"] --> FR
 - [rfidStore.js:1-4](file://backend/lib/rfidStore.js#L1-4)
 - [helmService.js:1-2](file://backend/lib/helmService.js#L1-2)
 - [helm.js:1-7](file://backend/routes/helm.js#L1-7)
-- [helm.js:1-114](file://frontend/src/lib/helm.js#L1-114)
+- [helm.js:1-114](file://frontend/src/lib/helm.js#L1-L114)
 - [OverviewTab.jsx:1-29](file://frontend/src/components/OverviewTab.jsx#L1-L29)
 
 **Section sources**
@@ -793,6 +853,7 @@ FT["frontend/src/components/OverviewTab.jsx"] --> FR
   - Tag index uses Map for O(1) lookups and efficient iteration.
   - Circular buffers limit memory usage for activities and duplicate logs.
   - Configure deduplication window and max tracked tags based on expected volume.
+  - **Enhanced Session Management**: applyScanSession function provides efficient session state management with automatic deduplication window reset.
 - **SSE Performance**:
   - Event streaming avoids polling overhead for real-time updates.
   - Client connection cleanup prevents memory leaks.
@@ -801,6 +862,7 @@ FT["frontend/src/components/OverviewTab.jsx"] --> FR
   - Summary queries use efficient GROUP BY operations with indexed columns and parallel Promise.all() calls.
   - Trend queries leverage SQL aggregation functions with timezone-aware DATE_ADD operations for optimal performance.
   - Date-based filtering uses optimized WHERE clauses with proper indexing and timezone offset calculations.
+  - **Production Data Aggregation**: Resume endpoint uses efficient parallel queries for colors, variants, and grouped counts with Map-based product mapping.
   - Consider implementing query result caching for frequently accessed dashboard data.
   - Frontend integration uses efficient API calls with proper error handling and loading states.
 
@@ -863,6 +925,7 @@ FT["frontend/src/components/OverviewTab.jsx"] --> FR
   - Verify deduplication window settings (SERVER_DEDUPE_MS) to prevent false positives.
   - Monitor tag index size and activity log limits for memory usage.
   - Check device status and last seen timestamps for connectivity issues.
+  - **Enhanced Session Issues**: Verify record mode validation and scan action parameters for POST /api/rfid/scan endpoint.
 - Helmet workflow issues:
   - Verify record mode is set correctly before scanning.
   - Check helmet status transitions for valid workflow progression.
@@ -876,10 +939,16 @@ FT["frontend/src/components/OverviewTab.jsx"] --> FR
 - Analytics endpoint issues:
   - Verify timezone offset calculations for trend data accuracy using `readIntParam()` validation.
   - Check date range parameters (hari: 1-90, offset: -840 to 840 minutes) and ISO date format for summary endpoint.
+  - **Resume Endpoint Issues**: Verify color and variant master data exists and check grouped query performance for large datasets.
   - Ensure proper database indexing for date-based queries with timezone-aware DATE_ADD operations.
   - Monitor query performance for large date ranges and optimize SQL aggregation functions.
   - Verify frontend API client functions (`fetchSummary()`, `fetchTrend()`) handle timezone offsets correctly.
   - Check OverviewTab component integration for proper KPI display and trend chart rendering.
+- **Enhanced RFID Scanning Issues**:
+  - Verify record mode values (registrasi, finish_good, muat) and scan actions (single, multi, idle) in POST /api/rfid/scan requests.
+  - Check applyScanSession function behavior for proper state management and deduplication window reset.
+  - Monitor sessionScans array for proper cleanup and MAX_SESSION_SCANS limit enforcement.
+  - Verify command sequence numbering and broadcast functionality for real-time state updates.
 
 **Section sources**
 - [app.js:1-8](file://backend/app.js#L1-L8)
@@ -891,9 +960,9 @@ FT["frontend/src/components/OverviewTab.jsx"] --> FR
 - [rfidStore.js:4-7](file://backend/lib/rfidStore.js#L4-L7)
 - [rfid.js:19](file://backend/routes/rfid.js#L19)
 - [helm.js:109-142](file://backend/routes/helm.js#L109-L142)
-- [helm.js:185-222](file://backend/routes/helm.js#L185-L222)
+- [helm.js:199-236](file://backend/routes/helm.js#L199-L236)
 - [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
 - [OverviewTab.jsx:70-105](file://frontend/src/components/OverviewTab.jsx#L70-L105)
 
 ## Conclusion
-The backend is a comprehensive Express application with full authentication, MQTT broker integration, RFID state management, and helmet tracking capabilities using Sequelize ORM. It demonstrates server initialization, JSON middleware, enhanced route definitions with database health checks, environment configuration, schema migration capabilities, JWT-based authentication with bcrypt password hashing, centralized error handling, real-time communication through SSE, and bidirectional MQTT communication. The application now includes advanced analytics endpoints with timezone-aware date calculations, optimized SQL queries for efficient data aggregation, and comprehensive frontend integration for real-time dashboard visualization with the OverviewTab component. To evolve toward production readiness, consider implementing rate limiting, advanced monitoring, additional security layers, MQTT broker clustering, horizontal scaling for high device throughput scenarios, query result caching for analytics endpoints, and enhanced timezone handling for global deployments.
+The backend is a comprehensive Express application with full authentication, MQTT broker integration, enhanced RFID state management with session-based operations, and helmet tracking capabilities using Sequelize ORM. It demonstrates server initialization, JSON middleware, enhanced route definitions with database health checks, environment configuration, schema migration capabilities, JWT-based authentication with bcrypt password hashing, centralized error handling, real-time communication through SSE, and bidirectional MQTT communication. The application now includes advanced analytics endpoints with timezone-aware date calculations, optimized SQL queries for efficient data aggregation, comprehensive production data aggregation through the resume endpoint, enhanced RFID scanning workflow with combined mode and action control, and complete frontend integration for real-time dashboard visualization with the OverviewTab component. To evolve toward production readiness, consider implementing rate limiting, advanced monitoring, additional security layers, MQTT broker clustering, horizontal scaling for high device throughput scenarios, query result caching for analytics endpoints, enhanced timezone handling for global deployments, and expanded session management capabilities for complex RFID workflows.

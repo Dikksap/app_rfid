@@ -87,6 +87,10 @@ export async function registerHelm(fields) {
   return (await apiRequest('/helm', { method: 'POST', body: fields })).data
 }
 
+export async function updateHelm(id, fields) {
+  return (await apiRequest(`/helm/${id}`, { method: 'PATCH', body: fields })).data
+}
+
 export function deleteHelm(id) {
   return apiRequest(`/helm/${id}`, { method: 'DELETE' })
 }

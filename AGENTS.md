@@ -558,6 +558,17 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 
 ---
 
+### [K-032] CRUD data helm dari halaman Data helm
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-07
+- **Topik**: runtime
+- **Path**: `backend/routes/helm.js`, `frontend/src/components/HelmDataTab.jsx`, `frontend/src/lib/helm.js`
+- **Isi**: Router `/api/helm` menyediakan `POST /` (body `epc`, `warna_id`, `varian_id`; EPC di-uppercase dan duplikat dibalas 409 `EPC sudah terdaftar`), `PATCH /:id` (warna/varian divalidasi `readMasterIds`, field `epc` opsional untuk koreksi label dengan batas 64 karakter), dan `DELETE /:id` yang berlaku untuk semua status helm. `HelmDataTab` memuat `warna`/`varian` sekali lewat `fetchMaster`, menampilkan form tambah helm di atas tabel, baris edit inline (`table__row--editing`) untuk mengubah EPC/warna/varian lewat `updateHelm`, tombol Hapus di setiap baris dengan `ConfirmDialog` (deskripsi menyebut status helm), dan memuat ulang data lewat `reloadCount` setelah setiap operasi berhasil.
+- **Verifikasi**: `curl -s -X POST localhost:3000/api/helm -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"epc":"TESTCRUD01","warna_id":3,"varian_id":2}'` → 201; `curl -s -X PATCH localhost:3000/api/helm/<id> -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"epc":"TESTCRUD02","warna_id":4,"varian_id":3}'` → 200 dengan `epc` berubah; `docker compose exec frontend npm run lint && docker compose exec frontend npm run build`.
+
+---
+
 ## 8. Riwayat AGENTS.md
 
 | Tanggal | Operasi | Ringkasan |
@@ -595,3 +606,5 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 | 2026-12-07 | EDIT | K-031: kolom resume menjadi `Nama produk` (`warna · varian`), agregasi diubah ke kombinasi warna × varian |
 | 2026-12-07 | EDIT | K-031: menu `Kolom` untuk menyembunyikan/menampilkan kolom pengukuran di resume |
 | 2026-12-07 | EDIT | K-031: pemisah titik pada `Nama produk` dihapus, teks warna dan varian disatukan |
+| 2026-12-07 | ADD | K-032: CRUD data helm manual (form tambah + edit inline) dan `PATCH /api/helm/:id` menerima `epc` opsional |
+| 2026-12-07 | EDIT | K-032: tombol Hapus tampil di setiap baris dan `DELETE /api/helm/:id` tidak lagi menolak status `finish_good`/`keluar` |

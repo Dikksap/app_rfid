@@ -3,9 +3,13 @@ import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowUpRight,
   Boxes,
+  Check,
   CircleAlert,
   ClipboardList,
+  Loader2,
   PackageCheck,
+  Pencil,
+  Plus,
   Search,
   Trash2,
   Truck,
@@ -15,14 +19,17 @@ import {
 import {
   deleteHelm,
   fetchHelm,
+  fetchMaster,
   fetchScanLog,
   fetchSummary,
   formatTime,
   MODE_LABELS,
+  registerHelm,
   RESULT_BADGE,
   RESULT_LABELS,
   STATUS_BADGE,
   STATUS_LABELS,
+  updateHelm,
 } from '../lib/helm.js'
 import ConfirmDialog from './ui/ConfirmDialog.jsx'
 import EmptyState from './ui/EmptyState.jsx'
@@ -58,6 +65,11 @@ function HelmDataTab({ refreshKey }) {
   const [reloadCount, setReloadCount] = useState(0)
   const [pendingDelete, setPendingDelete] = useState(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
+  const [master, setMaster] = useState({ warna: [], varian: [] })
+  const [createFields, setCreateFields] = useState({ epc: '', warna_id: '', varian_id: '' })
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [savingEdit, setSavingEdit] = useState(false)
 
   // Skeleton hanya untuk pemuatan pertama agar refresh saat scan tidak berkedip.
   const loading = summary === null
@@ -85,6 +97,76 @@ function HelmDataTab({ refreshKey }) {
     }
   }, [status, query, refreshKey, reloadCount])
 
+  useEffect(() => {
+    let active = true
+
+    Promise.all([fetchMaster('warna'), fetchMaster('varian')])
+      .then(([warnaRows, varianRows]) => {
+        if (active) {
+          setMaster({ warna: warnaRows, varian: varianRows })
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.message)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function handleCreate(event) {
+    event.preventDefault()
+    setCreating(true)
+    setError('')
+
+    try {
+      const helm = await registerHelm({
+        epc: createFields.epc.trim(),
+        warna_id: Number(createFields.warna_id),
+        varian_id: Number(createFields.varian_id),
+      })
+
+      setCreateFields({ epc: '', warna_id: '', varian_id: '' })
+      notify({ message: `Helm ${helm.epc} (${helm.warna.nama} / ${helm.varian.nama}) ditambahkan.` })
+      setReloadCount((count) => count + 1)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function handleSaveEdit(event) {
+    event.preventDefault()
+    setSavingEdit(true)
+    setError('')
+
+    try {
+      const helm = await updateHelm(editing.id, {
+        epc: editing.epc.trim(),
+        warna_id: Number(editing.warna_id),
+        varian_id: Number(editing.varian_id),
+      })
+
+      setEditing(null)
+      notify({ message: `Helm ${helm.epc} diperbarui.` })
+      setReloadCount((count) => count + 1)
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  function handleCreateChange(event) {
+    const { name, value } = event.target
+
+    setCreateFields((current) => ({ ...current, [name]: value }))
+  }
+
   async function handleConfirmDelete() {
     setDeleteBusy(true)
 
@@ -106,6 +188,7 @@ function HelmDataTab({ refreshKey }) {
   }
 
   const filtered = Boolean(status || query.trim())
+  const masterEmpty = master.warna.length === 0 || master.varian.length === 0
 
   return (
     <>
@@ -129,6 +212,74 @@ function HelmDataTab({ refreshKey }) {
           <h2 className="panel__title">Data helm</h2>
           <span className="toolbar__meta">{loading ? 'Memuat…' : `${rows.length} helm`}</span>
         </div>
+
+        <form className="toolbar" onSubmit={handleCreate}>
+          <input
+            className="field__input"
+            name="epc"
+            aria-label="EPC helm baru"
+            placeholder="EPC tag"
+            value={createFields.epc}
+            maxLength={64}
+            onChange={handleCreateChange}
+            required
+            disabled={creating}
+          />
+
+          <select
+            className="field__input"
+            name="warna_id"
+            aria-label="Warna helm baru"
+            value={createFields.warna_id}
+            onChange={handleCreateChange}
+            required
+            disabled={creating}
+          >
+            <option value="">Pilih warna</option>
+            {master.warna.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nama}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="field__input"
+            name="varian_id"
+            aria-label="Varian helm baru"
+            value={createFields.varian_id}
+            onChange={handleCreateChange}
+            required
+            disabled={creating}
+          >
+            <option value="">Pilih varian</option>
+            {master.varian.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nama}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="submit"
+            className="button button--primary button--small"
+            disabled={creating || masterEmpty}
+          >
+            {creating ? (
+              <Loader2 className="icon icon--sm spinner" aria-hidden="true" />
+            ) : (
+              <Plus className="icon icon--sm" aria-hidden="true" />
+            )}
+            Tambah helm
+          </button>
+        </form>
+
+        {masterEmpty && !loading ? (
+          <p className="alert alert--warning">
+            <CircleAlert className="icon icon--sm" aria-hidden="true" />
+            <span>Isi data warna dan varian di tab Master data terlebih dahulu.</span>
+          </p>
+        ) : null}
 
         <div className="toolbar">
           <div className="search-field">
@@ -207,7 +358,7 @@ function HelmDataTab({ refreshKey }) {
                       hint={
                         filtered
                           ? 'Coba ubah kata kunci EPC atau status yang dipilih.'
-                          : 'Data muncul setelah tag didaftarkan lewat mode registrasi.'
+                          : 'Tambahkan helm lewat form di atas atau daftarkan tag lewat mode registrasi.'
                       }
                       action={
                         filtered ? (
@@ -221,31 +372,122 @@ function HelmDataTab({ refreshKey }) {
                 </tr>
               ) : (
                 <AnimatePresence initial={false}>
-                  {rows.map((item, index) => (
-                    <motion.tr key={item.id} {...rowItem}>
-                      <td>{index + 1}</td>
-                      <td className="table__mono">{item.epc}</td>
-                      <td>{item.warna?.nama}</td>
-                      <td>{item.varian?.nama}</td>
-                      <td>
-                        <span className={STATUS_BADGE[item.status]}>{STATUS_LABELS[item.status]}</span>
-                      </td>
-                      <td>{formatTime(item.finishGoodAt)}</td>
-                      <td>{formatTime(item.keluarAt)}</td>
-                      <td>
-                        {item.status === 'terdaftar' ? (
-                          <button
-                            type="button"
-                            className="button button--ghost button--small"
-                            onClick={() => setPendingDelete(item)}
-                          >
-                            <Trash2 className="icon icon--sm" aria-hidden="true" />
-                            Hapus
-                          </button>
-                        ) : null}
-                      </td>
-                    </motion.tr>
-                  ))}
+                  {rows.map((item, index) =>
+                    editing?.id === item.id ? (
+                      <motion.tr key={item.id} className="table__row--editing" {...rowItem}>
+                        <td colSpan={8}>
+                          <form className="toolbar" onSubmit={handleSaveEdit}>
+                            <input
+                              className="field__input"
+                              name="epc"
+                              aria-label="Ubah EPC"
+                              value={editing.epc}
+                              maxLength={64}
+                              onChange={(event) => setEditing({ ...editing, epc: event.target.value })}
+                              required
+                              disabled={savingEdit}
+                            />
+
+                            <select
+                              className="field__input"
+                              aria-label="Ubah warna"
+                              value={editing.warna_id}
+                              onChange={(event) =>
+                                setEditing({ ...editing, warna_id: event.target.value })
+                              }
+                              required
+                              disabled={savingEdit}
+                            >
+                              {master.warna.map((row) => (
+                                <option key={row.id} value={row.id}>
+                                  {row.nama}
+                                </option>
+                              ))}
+                            </select>
+
+                            <select
+                              className="field__input"
+                              aria-label="Ubah varian"
+                              value={editing.varian_id}
+                              onChange={(event) =>
+                                setEditing({ ...editing, varian_id: event.target.value })
+                              }
+                              required
+                              disabled={savingEdit}
+                            >
+                              {master.varian.map((row) => (
+                                <option key={row.id} value={row.id}>
+                                  {row.nama}
+                                </option>
+                              ))}
+                            </select>
+
+                            <button
+                              type="submit"
+                              className="button button--primary button--small"
+                              disabled={savingEdit}
+                            >
+                              {savingEdit ? (
+                                <Loader2 className="icon icon--sm spinner" aria-hidden="true" />
+                              ) : (
+                                <Check className="icon icon--sm" aria-hidden="true" />
+                              )}
+                              Simpan
+                            </button>
+
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              onClick={() => setEditing(null)}
+                              disabled={savingEdit}
+                            >
+                              <X className="icon icon--sm" aria-hidden="true" />
+                              Batal
+                            </button>
+                          </form>
+                        </td>
+                      </motion.tr>
+                    ) : (
+                      <motion.tr key={item.id} {...rowItem}>
+                        <td>{index + 1}</td>
+                        <td className="table__mono">{item.epc}</td>
+                        <td>{item.warna?.nama}</td>
+                        <td>{item.varian?.nama}</td>
+                        <td>
+                          <span className={STATUS_BADGE[item.status]}>{STATUS_LABELS[item.status]}</span>
+                        </td>
+                        <td>{formatTime(item.finishGoodAt)}</td>
+                        <td>{formatTime(item.keluarAt)}</td>
+                        <td>
+                          <div className="table__actions">
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              onClick={() =>
+                                setEditing({
+                                  id: item.id,
+                                  epc: item.epc,
+                                  warna_id: String(item.warna?.id ?? ''),
+                                  varian_id: String(item.varian?.id ?? ''),
+                                })
+                              }
+                            >
+                              <Pencil className="icon icon--sm" aria-hidden="true" />
+                              Ubah
+                            </button>
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              onClick={() => setPendingDelete(item)}
+                            >
+                              <Trash2 className="icon icon--sm" aria-hidden="true" />
+                              Hapus
+                            </button>
+                          </div>
+                        </td>
+                      </motion.tr>
+                    ),
+                  )}
                 </AnimatePresence>
               )}
             </tbody>
@@ -300,7 +542,7 @@ function HelmDataTab({ refreshKey }) {
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         title="Hapus registrasi helm?"
-        description={pendingDelete ? `Registrasi helm ${pendingDelete.epc} akan dihapus permanen.` : ''}
+        description={pendingDelete ? `Registrasi helm ${pendingDelete.epc} (${STATUS_LABELS[pendingDelete.status]}) akan dihapus permanen.` : ''}
         confirmLabel="Hapus registrasi"
         busy={deleteBusy}
         onConfirm={handleConfirmDelete}

@@ -6,9 +6,15 @@
 - [main.jsx](file://frontend/src/main.jsx)
 - [AppShell.jsx](file://frontend/src/components/AppShell.jsx)
 - [AuthLayout.jsx](file://frontend/src/components/AuthLayout.jsx)
+- [RfidProvider.jsx](file://frontend/src/components/RfidProvider.jsx)
+- [rfidContext.js](file://frontend/src/components/rfidContext.js)
 - [LoginPage.jsx](file://frontend/src/pages/LoginPage.jsx)
 - [RegisterPage.jsx](file://frontend/src/pages/RegisterPage.jsx)
 - [OverviewPage.jsx](file://frontend/src/pages/OverviewPage.jsx)
+- [DevicePage.jsx](file://frontend/src/pages/DevicePage.jsx)
+- [HelmDataPage.jsx](file://frontend/src/pages/HelmDataPage.jsx)
+- [MasterDataPage.jsx](file://frontend/src/pages/MasterDataPage.jsx)
+- [ScanPage.jsx](file://frontend/src/pages/ScanPage.jsx)
 - [ConfirmDialog.jsx](file://frontend/src/components/ui/ConfirmDialog.jsx)
 - [ToastProvider.jsx](file://frontend/src/components/ui/ToastProvider.jsx)
 - [PasswordField.jsx](file://frontend/src/components/ui/PasswordField.jsx)
@@ -26,13 +32,12 @@
 
 ## Update Summary
 **Changes Made**
-- Implemented comprehensive UI/UX overhaul with collapsible sidebar system and app shell pattern
-- Added new AuthLayout component for consistent authentication page design
-- Created new UI component library including ConfirmDialog, ToastProvider, PasswordField, and EmptyState
-- Enhanced dashboard with interactive charts and KPI displays through OverviewPage
-- Updated styling system with responsive grid layouts and comprehensive CSS custom properties
-- Improved data management components with advanced filtering and loading states
-- Integrated motion animations and accessibility features throughout the application
+- Implemented major frontend reorganization with new AppShell layout system and route-based navigation
+- Added RfidProvider for global state management with real-time RFID data streaming
+- Created dedicated scan pages for registration, finish good, and loading modes through ScanPage component
+- Introduced new page components (DevicePage, HelmDataPage, MasterDataPage, OverviewPage) with specialized functionality
+- Enhanced authentication system with consistent AuthLayout component across login and registration pages
+- Updated routing structure to support protected routes with AppShell wrapper and motion animations
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -51,16 +56,16 @@
 14. [Conclusion](#conclusion)
 
 ## Introduction
-This document describes the complete React frontend built with Vite, featuring a sophisticated multi-page application architecture with JWT authentication, real-time RFID monitoring, and production tracking capabilities. The application includes login/register pages with consistent authentication layouts, a comprehensive dashboard with collapsible sidebar navigation, real-time MQTT connectivity feedback, and robust state management patterns. It maintains enhanced Docker support and development environment setup while providing a full-featured industrial user experience with modern design principles, responsive layouts, and comprehensive accessibility features.
+This document describes the complete React frontend built with Vite, featuring a sophisticated multi-page application architecture with JWT authentication, real-time RFID monitoring, and production tracking capabilities. The application now includes a comprehensive AppShell layout system with collapsible sidebar navigation, dedicated scan pages for different operational modes, global state management through RfidProvider, and enhanced authentication layouts. It maintains excellent Docker support and development environment setup while providing a full-featured industrial user experience with modern design principles, responsive layouts, and comprehensive accessibility features.
 
 ## Project Structure
 The frontend is now a comprehensive React application organized into logical modules with clear separation of concerns:
 - Entry point wraps the application with BrowserRouter for client-side routing
 - Root component manages route definitions and navigation with motion animations
-- Pages directory contains main application screens (Login, Register, Overview, Device, etc.)
-- Components directory houses specialized panel components and reusable UI elements
-- UI component library provides consistent design patterns (ConfirmDialog, ToastProvider, etc.)
-- Lib directory provides utility functions for API calls, session management, and animation utilities
+- Pages directory contains main application screens (Login, Register, Overview, Device, HelmData, MasterData, Scan)
+- Components directory houses specialized panel components, UI elements, and the new RfidProvider for global state
+- UI component library provides consistent design patterns (ConfirmDialog, ToastProvider, PasswordField, etc.)
+- Lib directory provides utility functions for API calls, session management, RFID operations, and animation utilities
 - CSS files maintain responsive design with modern styling approaches and comprehensive design system
 
 ```mermaid
@@ -69,21 +74,26 @@ A["frontend/src/main.jsx"] --> B["BrowserRouter Provider"]
 B --> C["frontend/src/App.jsx"]
 C --> D["Route: / -> LoginPage (AuthLayout)"]
 C --> E["Route: /helper -> RegisterPage (AuthLayout)"]
-C --> F["Route: /dashboard -> OverviewPage (AppShell)"]
-F --> G["Collapsible Sidebar Navigation"]
-F --> H["Topbar Status"]
-F --> I["OverviewTab Content"]
-G --> J["Navigation Items"]
-H --> K["Status Indicators"]
-C --> L["ToastProvider Context"]
-C --> M["Motion Animations"]
+C --> F["Route: /dashboard -> OverviewPage (AppShell + RfidProvider)"]
+C --> G["Route: /pindai/* -> ScanPage (mode-based)"]
+C --> H["Route: /data-helm -> HelmDataPage"]
+C --> I["Route: /master -> MasterDataPage"]
+C --> J["Route: /device -> DevicePage"]
+F --> K["Collapsible Sidebar Navigation"]
+F --> L["Topbar Status"]
+F --> M["Content Area with Motion"]
+G --> N["Registration Mode"]
+G --> O["Finish Good Mode"]
+G --> P["Loading Mode"]
+K --> Q["Navigation Items"]
+L --> R["Status Indicators"]
 ```
 
 **Diagram sources**
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
 - [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
 - [AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
-- [AuthLayout.jsx:1-58](file://frontend/src/components/AuthLayout.jsx#L1-L58)
+- [ScanPage.jsx:1-100](file://frontend/src/pages/ScanPage.jsx#L1-L100)
 
 **Section sources**
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
@@ -98,6 +108,7 @@ The application consists of several key components working together with real-ti
 - Provides fallback navigation for undefined routes
 - Integrates ToastProvider context for global notifications
 - Uses AnimatePresence for smooth page transitions
+- Routes auth pages separately from app shell pages for optimal animation performance
 
 ### Authentication Layout System
 - **AuthLayout**: Consistent authentication page framework with brand panel and form card
@@ -110,6 +121,21 @@ The application consists of several key components working together with real-ti
 - **Content Area**: Tab-based content switching with motion animations
 - **User Identity**: Session management with logout functionality
 - **Accessibility**: Full keyboard navigation and screen reader support
+- **RfidProvider Integration**: Wraps all protected routes with RFID context provider
+
+### Global State Management (RfidProvider)
+- **Centralized RFID State**: Manages snapshot data, error handling, and busy states
+- **Real-time Connection**: Establishes EventSource connection for MQTT data streaming
+- **Action Methods**: Provides scan, control, reset, and retry operations
+- **Error Recovery**: Automatic reconnection and error state management
+- **Session Persistence**: Maintains connection state across component lifecycle
+
+### Dedicated Page Components
+- **OverviewPage**: Dashboard overview with KPI metrics and trend visualization
+- **DevicePage**: Technical device information with statistics and control panels
+- **HelmDataPage**: Helm data management with tabbed interface for data and resume views
+- **MasterDataPage**: Master data management for colors and variants
+- **ScanPage**: Unified scan interface supporting registration, finish good, and loading modes
 
 ### UI Component Library
 - **ConfirmDialog**: Accessible confirmation dialogs with loading states
@@ -117,18 +143,20 @@ The application consists of several key components working together with real-ti
 - **PasswordField**: Reusable password input with visibility toggle
 - **EmptyState**: Consistent empty state presentation with icons and actions
 
-**Updated** Completely redesigned with app shell pattern, collapsible sidebar system, and comprehensive UI component library for consistent user experience.
+**Updated** Major reorganization with new AppShell layout system, RfidProvider for global state management, dedicated scan pages, and enhanced page components for improved user experience and maintainability.
 
 **Section sources**
 - [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
 - [AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
+- [RfidProvider.jsx:1-128](file://frontend/src/components/RfidProvider.jsx#L1-L128)
 - [AuthLayout.jsx:1-58](file://frontend/src/components/AuthLayout.jsx#L1-L58)
 - [LoginPage.jsx:1-109](file://frontend/src/pages/LoginPage.jsx#L1-L109)
 - [RegisterPage.jsx:1-180](file://frontend/src/pages/RegisterPage.jsx#L1-L180)
-- [ConfirmDialog.jsx:1-116](file://frontend/src/components/ui/ConfirmDialog.jsx#L1-L116)
-- [ToastProvider.jsx:1-92](file://frontend/src/components/ui/ToastProvider.jsx#L1-L92)
-- [PasswordField.jsx:1-59](file://frontend/src/components/ui/PasswordField.jsx#L1-L59)
-- [EmptyState.jsx:1-17](file://frontend/src/components/ui/EmptyState.jsx#L1-L17)
+- [OverviewPage.jsx:1-19](file://frontend/src/pages/OverviewPage.jsx#L1-L19)
+- [DevicePage.jsx:1-46](file://frontend/src/pages/DevicePage.jsx#L1-L46)
+- [HelmDataPage.jsx:1-48](file://frontend/src/pages/HelmDataPage.jsx#L1-L48)
+- [MasterDataPage.jsx:1-13](file://frontend/src/pages/MasterDataPage.jsx#L1-L13)
+- [ScanPage.jsx:1-100](file://frontend/src/pages/ScanPage.jsx#L1-L100)
 
 ## Architecture Overview
 The frontend follows a modern React architecture with client-side routing, real-time data streaming, and component-based organization:
@@ -140,18 +168,21 @@ participant Router as "react-router-dom"
 participant App as "App.jsx"
 participant AuthLayout as "AuthLayout"
 participant AppShell as "AppShell"
+participant RfidProvider as "RfidProvider"
 participant Session as "Session Manager"
 participant MQTT as "EventSource Stream"
 participant API as "Backend API"
 Browser->>Router : Initialize BrowserRouter
 Router->>App : Render App component
-App->>Router : Define Routes (/login, /register, /dashboard)
+App->>Router : Define Routes (/login, /register, /dashboard, /pindai/*)
 Router->>AuthLayout : Render auth pages
 Router->>AppShell : Render protected routes
-AppShell->>Session : Check/read JWT session
+AppShell->>RfidProvider : Wrap with RFID context
+RfidProvider->>Session : Check/read JWT session
 Session->>LocalStorage : Get/set auth_session
-AppShell->>MQTT : Connect EventSource stream
+RfidProvider->>MQTT : Connect EventSource stream
 MQTT->>API : Real-time data updates
+RfidProvider-->>AppShell : Provide RFID state
 AppShell-->>Browser : Render updated UI with real-time data
 ```
 
@@ -159,12 +190,13 @@ AppShell-->>Browser : Render updated UI with real-time data
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
 - [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
 - [AppShell.jsx:86-98](file://frontend/src/components/AppShell.jsx#L86-L98)
-- [rfid.js:22-38](file://frontend/src/lib/rfid.js#L22-L38)
+- [RfidProvider.jsx:45-128](file://frontend/src/components/RfidProvider.jsx#L45-L128)
 
 The architecture emphasizes:
 - Client-side routing with motion animations for seamless navigation
 - Protected routes with AppShell wrapper for authenticated users
-- Real-time MQTT connectivity via EventSource
+- Global state management through RfidProvider for RFID operations
+- Real-time MQTT connectivity via EventSource with automatic reconnection
 - JWT authentication with secure token management
 - Separation of concerns between auth pages and app shell
 - Robust error handling and loading states
@@ -223,6 +255,7 @@ Responsibilities:
 - Content area with tab-based switching and motion animations
 - User session management and logout functionality
 - Protected route access control with JWT validation
+- RfidProvider integration for global RFID state management
 
 Features:
 - Mobile drawer navigation with ESC key support
@@ -230,11 +263,38 @@ Features:
 - Active route highlighting and navigation hints
 - Real-time device status display on device page
 - Accessibility features including ARIA labels and keyboard navigation
+- Error display with retry functionality
 
-**New** Completely redesigned with app shell pattern providing professional enterprise-grade navigation and user interface.
+**Updated** Completely redesigned with app shell pattern providing professional enterprise-grade navigation, RfidProvider integration, and enhanced user interface.
 
 **Section sources**
 - [AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
+
+### RfidProvider Component
+Responsibilities:
+- Global RFID state management across application
+- Real-time MQTT connection establishment and maintenance
+- Snapshot data synchronization with backend
+- Action methods for scan, control, reset, and retry operations
+- Error handling and recovery mechanisms
+- Connection status monitoring and reporting
+
+State management:
+- snapshot: Current device state and RFID data
+- error: Error messages for failed operations
+- busy: Loading state for async operations
+- updatedAt: Last update timestamp for UI refresh
+
+Connection handling:
+- Automatic EventSource connection for real-time updates
+- HTTP fallback when stream disconnects
+- Proper cleanup on component unmount
+- Error recovery with automatic reconnection
+
+**New** Centralized state management component that provides RFID functionality throughout the application.
+
+**Section sources**
+- [RfidProvider.jsx:1-128](file://frontend/src/components/RfidProvider.jsx#L1-L128)
 
 ### Auth Layout Component
 Responsibilities:
@@ -249,7 +309,7 @@ Features:
 - Flexible content area for different auth forms
 - Consistent branding and visual hierarchy
 
-**New** Added to provide consistent authentication experience across login and registration pages.
+**Updated** Enhanced with motion animations and improved responsive design for better user experience.
 
 **Section sources**
 - [AuthLayout.jsx:1-58](file://frontend/src/components/AuthLayout.jsx#L1-L58)
@@ -266,10 +326,86 @@ Features:
 - Navigation handlers for related pages
 - Automatic refresh on new scan activities
 
-**New** Simplified page component that focuses on data presentation and navigation.
+**Updated** Simplified page component that focuses on data presentation and navigation with enhanced RFID integration.
 
 **Section sources**
 - [OverviewPage.jsx:1-19](file://frontend/src/pages/OverviewPage.jsx#L1-L19)
+
+### Device Page Component
+Responsibilities:
+- Technical device information display
+- RFID statistics and monitoring
+- Device control operations
+- Reset functionality with confirmation dialog
+
+Features:
+- Integration with RFID context for live data
+- ConfirmDialog for safe reset operations
+- Toast notifications for operation feedback
+- Device panels for comprehensive information display
+
+**New** Dedicated page for device management and monitoring with enhanced user interaction.
+
+**Section sources**
+- [DevicePage.jsx:1-46](file://frontend/src/pages/DevicePage.jsx#L1-L46)
+
+### Helm Data Page Component
+Responsibilities:
+- Helm data management interface
+- Tabbed navigation between data and resume views
+- Real-time data updates from RFID context
+- Animation transitions between tabs
+
+Features:
+- Tab-based interface with motion animations
+- Integration with RFID context for live data
+- Refresh mechanism based on scan activity
+- Accessible tab navigation with proper ARIA attributes
+
+**New** Specialized page for helm data management with enhanced user interface and real-time updates.
+
+**Section sources**
+- [HelmDataPage.jsx:1-48](file://frontend/src/pages/HelmDataPage.jsx#L1-L48)
+
+### Master Data Page Component
+Responsibilities:
+- Master data management interface
+- Color and variant data editing
+- Grid layout for multiple data panels
+
+Features:
+- MasterDataPanel components for each data type
+- Configurable maxLength for different data types
+- Responsive grid layout
+
+**New** Simplified page component that provides master data management functionality.
+
+**Section sources**
+- [MasterDataPage.jsx:1-13](file://frontend/src/pages/MasterDataPage.jsx#L1-L13)
+
+### Scan Page Component
+Responsibilities:
+- Unified scan interface for multiple operational modes
+- Registration mode for single tag scanning
+- Finish good mode for multi-tag scanning
+- Loading mode for multi-tag scanning
+- Mode-specific UI and behavior
+
+Mode handling:
+- registrasi: Single tag registration with form completion
+- finish_good: Multi-tag scanning for finished goods
+- muat: Multi-tag scanning for loading operations
+
+Features:
+- Mode-specific icons, labels, and status messages
+- Active state management for scan operations
+- Integration with RFID context for scan operations
+- Responsive layout for different scan results
+
+**New** Centralized scan interface that handles all three operational modes with appropriate UI and behavior for each.
+
+**Section sources**
+- [ScanPage.jsx:1-100](file://frontend/src/pages/ScanPage.jsx#L1-L100)
 
 ### UI Component Library
 
@@ -286,7 +422,7 @@ Features:
 - Focus trap and return focus on close
 - Animation with motion library
 
-**New** Replaces native window.confirm with accessible, styled confirmation dialogs.
+**Updated** Enhanced with improved accessibility and animation support.
 
 **Section sources**
 - [ConfirmDialog.jsx:1-116](file://frontend/src/components/ui/ConfirmDialog.jsx#L1-L116)
@@ -304,7 +440,7 @@ Features:
 - Proper cleanup of timers and event listeners
 - Screen reader friendly with aria-live regions
 
-**New** Provides centralized notification management throughout the application.
+**Updated** Enhanced with improved animation and accessibility features.
 
 **Section sources**
 - [ToastProvider.jsx:1-92](file://frontend/src/components/ui/ToastProvider.jsx#L1-L92)
@@ -322,7 +458,7 @@ Features:
 - Hint text support
 - Disabled state handling
 
-**New** Standardizes password input behavior across the application.
+**Updated** Standardizes password input behavior across the application with enhanced accessibility.
 
 **Section sources**
 - [PasswordField.jsx:1-59](file://frontend/src/components/ui/PasswordField.jsx#L1-L59)
@@ -340,7 +476,7 @@ Features:
 - Action button support
 - Clean, minimal design
 
-**New** Provides consistent messaging when no data is available.
+**Updated** Enhanced with improved styling and flexibility options.
 
 **Section sources**
 - [EmptyState.jsx:1-17](file://frontend/src/components/ui/EmptyState.jsx#L1-L17)
@@ -384,13 +520,20 @@ Valid --> |No| Redirect["Redirect to /"]
 - [AppShell.jsx:86-98](file://frontend/src/components/AppShell.jsx#L86-L98)
 
 ## Real-time Data Management
-The application uses EventSource for real-time MQTT data streaming:
+The application uses EventSource for real-time MQTT data streaming with centralized state management:
+
+### RfidProvider State Management
+- **Global State**: Centralized RFID snapshot, error, and busy states
+- **Real-time Updates**: Automatic EventSource connection for live data
+- **Action Methods**: scan, control, reset, and retry operations
+- **Error Handling**: Automatic reconnection and error state management
+- **Connection Monitoring**: Tracks broker connection status and device online/offline state
 
 ### MQTT Event Handling (rfid.js)
 - **connectRfidEvents()**: Establishes EventSource connection for real-time updates
 - **fetchSnapshot()**: Gets current device state via HTTP
 - **sendControl()**: Sends control commands to device
-- **setRecordMode()**: Updates recording mode
+- **startScanSession()**: Initiates scan sessions for different modes
 - **resetStats()**: Resets RFID statistics
 
 ### Real-time Features
@@ -398,25 +541,31 @@ The application uses EventSource for real-time MQTT data streaming:
 - Query parameter token passing for authentication
 - Graceful error handling for malformed frames
 - Cleanup function for proper resource disposal
+- Session-based scan operations with mode support
 
 ```mermaid
 sequenceDiagram
 participant AppShell as "AppShell"
+participant RfidProvider as "RfidProvider"
 participant EventSource as "EventSource"
 participant Backend as "Backend Server"
-AppShell->>EventSource : connectRfidEvents()
+AppShell->>RfidProvider : Initialize RFID context
+RfidProvider->>EventSource : connectRfidEvents()
 EventSource->>Backend : GET /api/rfid/events?token=...
 Backend-->>EventSource : Real-time JSON updates
-EventSource-->>AppShell : onSnapshot(data)
-AppShell->>AppShell : setSnapshot(data)
+EventSource-->>RfidProvider : onSnapshot(data)
+RfidProvider->>RfidProvider : setSnapshot(data)
+RfidProvider-->>AppShell : Provide updated state
 Note over AppShell : UI updates automatically
 ```
 
 **Diagram sources**
+- [RfidProvider.jsx:45-128](file://frontend/src/components/RfidProvider.jsx#L45-L128)
 - [rfid.js:22-38](file://frontend/src/lib/rfid.js#L22-L38)
 - [AppShell.jsx:106-107](file://frontend/src/components/AppShell.jsx#L106-L107)
 
 **Section sources**
+- [RfidProvider.jsx:1-128](file://frontend/src/components/RfidProvider.jsx#L1-L128)
 - [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
 - [AppShell.jsx:106-107](file://frontend/src/components/AppShell.jsx#L106-L107)
 
@@ -429,7 +578,7 @@ The application uses centralized API utilities for consistent request handling:
 
 ### API Endpoints
 - **Authentication**: `/api/auth/login`, `/api/auth/register`
-- **RFID Operations**: `/api/rfid/data`, `/api/rfid/control`, `/api/rfid/mode`, `/api/rfid/reset`
+- **RFID Operations**: `/api/rfid/data`, `/api/rfid/control`, `/api/rfid/mode`, `/api/rfid/reset`, `/api/rfid/events`
 - **Helmet Management**: `/helm`, `/helm/summary`, `/helm/trend`, `/helm/{id}`
 - **Scan Logs**: `/scan-log`
 - **Master Data**: `/{kind}`, `/{kind}/{id}`
@@ -439,6 +588,8 @@ The application uses centralized API utilities for consistent request handling:
 - Loading state management
 - Network error recovery
 - Validation error feedback
+
+**Updated** Enhanced with RFID-specific endpoints and improved error handling patterns.
 
 **Section sources**
 - [api.js](file://frontend/src/lib/api.js)
@@ -561,12 +712,14 @@ The application implements several performance optimizations:
 - Debounced API calls for search functionality
 - Selective component re-rendering based on props changes
 - Proper cleanup of event listeners and subscriptions
+- Centralized state management through RfidProvider reduces redundant connections
 
 ### State Management
 - Local state for component-specific data
 - Session persistence with JWT tokens
 - Minimal re-renders through proper state updates
 - Efficient array operations for data management
+- Global RFID state prevents duplicate connections and state synchronization issues
 
 ### Build Optimization
 - Vite's optimized build process
@@ -587,18 +740,32 @@ Common issues and resolutions for the enhanced application:
 - **Stream disconnects**: Verify automatic reconnection logic
 - **Token authentication failures**: Ensure token is properly passed in query parameters
 - **Memory leaks**: Verify proper cleanup of EventSource connections
+- **RfidProvider not initializing**: Ensure component is wrapped within RfidProvider context
 
 ### App Shell Issues
 - **Sidebar not collapsing**: Check localStorage permissions and media query breakpoints
 - **Drawer not closing**: Verify ESC key handler and click outside detection
 - **Navigation not updating**: Ensure active route matching logic is correct
 - **Device status not showing**: Verify RFID context provider wrapping
+- **Protected routes redirecting**: Check session validation in AppShell component
+
+### RfidProvider Issues
+- **useRfid hook throwing error**: Ensure component is wrapped within RfidProvider
+- **State not updating**: Verify EventSource connection and error handling
+- **Scan operations failing**: Check backend API availability and token authentication
+- **Connection not reconnecting**: Verify error handling and cleanup logic
 
 ### UI Component Issues
 - **Toasts not appearing**: Check ToastProvider context wrapping
 - **Dialogs not focusing**: Verify portal rendering and focus management
 - **Password field not toggling**: Ensure proper event handling and state updates
 - **Empty states not displaying**: Check conditional rendering logic
+
+### Scan Page Issues
+- **Mode not switching**: Verify mode prop and MODE_PAGES configuration
+- **Scan button not responding**: Check busy state and RFID context availability
+- **Multi-scan not working**: Verify scan mode and session management
+- **Registration form not appearing**: Check single vs multi-scan mode logic
 
 ### Development Environment
 - **Hot reload not working**: Verify Vite configuration and file watching settings
@@ -612,15 +779,17 @@ Common issues and resolutions for the enhanced application:
 - **Font scaling issues**: Verify fluid typography calculations
 - **Drawer overlay problems**: Check z-index and backdrop styling
 
-**Updated** Added troubleshooting guidance for new app shell pattern, UI components, and responsive design issues.
+**Updated** Added troubleshooting guidance for new app shell pattern, RfidProvider, scan pages, and responsive design issues.
 
 **Section sources**
 - [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
 - [AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
+- [RfidProvider.jsx:1-128](file://frontend/src/components/RfidProvider.jsx#L1-L128)
+- [ScanPage.jsx:1-100](file://frontend/src/pages/ScanPage.jsx#L1-L100)
 - [ToastProvider.jsx:1-92](file://frontend/src/components/ui/ToastProvider.jsx#L1-L92)
 - [ConfirmDialog.jsx:1-116](file://frontend/src/components/ui/ConfirmDialog.jsx#L1-L116)
 - [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
 - [vite.config.js](file://frontend/vite.config.js)
 
 ## Conclusion
-The frontend has been completely transformed from a simple hello-world interface into a sophisticated industrial-grade React application. The major UI/UX overhaul introduces a professional app shell pattern with collapsible sidebar navigation, consistent authentication layouts through AuthLayout, and a comprehensive UI component library. The addition of motion animations, accessibility features, and responsive design creates an intuitive user interface suitable for industrial environments. The application maintains excellent developer experience through Vite's hot reloading and Docker support while delivering a polished user interface with comprehensive design system built on CSS custom properties. The modular component structure, robust real-time data handling, and efficient API integration create a solid foundation for future enhancements and scalability in production environments.
+The frontend has been completely transformed from a simple hello-world interface into a sophisticated industrial-grade React application. The major reorganization introduces a professional AppShell layout system with collapsible sidebar navigation, centralized RfidProvider for global state management, dedicated scan pages for different operational modes, and enhanced authentication layouts through AuthLayout. The addition of motion animations, accessibility features, and responsive design creates an intuitive user interface suitable for industrial environments. The application maintains excellent developer experience through Vite's hot reloading and Docker support while delivering a polished user interface with comprehensive design system built on CSS custom properties. The modular component structure, robust real-time data handling through RfidProvider, and efficient API integration create a solid foundation for future enhancements and scalability in production environments.

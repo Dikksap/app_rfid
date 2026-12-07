@@ -21,16 +21,19 @@
 - [OverviewTab.jsx](file://frontend/src/components/OverviewTab.jsx)
 - [TrendChart.jsx](file://frontend/src/components/TrendChart.jsx)
 - [HelmDataTab.jsx](file://frontend/src/components/HelmDataTab.jsx)
+- [HelmResumeTab.jsx](file://frontend/src/components/HelmResumeTab.jsx)
+- [HelmRegisterForm.jsx](file://frontend/src/components/HelmRegisterForm.jsx)
+- [rfidStore.js](file://backend/lib/rfidStore.js)
 </cite>
 
 ## Update Summary
 **Changes Made**   
-- Enhanced documentation for `/api/helm/summary` endpoint with detailed response schema including timezone-aware date filtering
-- Expanded `/api/helm/trend` endpoint documentation with comprehensive timezone support parameters and validation rules
-- Added detailed frontend integration examples showing how dashboard components consume analytics endpoints
-- Updated client-side integration patterns for summary statistics and trend visualization
-- Enhanced troubleshooting guide with analytics-specific debugging scenarios
-- Added performance considerations for production deployments with caching strategies
+- Added documentation for new POST /api/rfid/scan endpoint for RFID scanning operations with session management
+- Added documentation for new GET /api/helm/resume endpoint for helmet production tracking by product combinations
+- Enhanced RFID scanning workflow documentation with scan session capabilities
+- Updated helmet production tracking capabilities with resume data aggregation
+- Added frontend integration examples for new endpoints
+- Enhanced troubleshooting guide with new endpoint-specific debugging scenarios
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -55,14 +58,14 @@
 This document provides comprehensive API documentation for the backend endpoints, focusing on RFID operations, helmet registration workflows, master data management, audit log access, and production analytics. The application includes secure JWT-based authentication, real-time data streaming via Server-Sent Events (SSE), and production-ready health monitoring endpoints with comprehensive analytics capabilities.
 
 The project is a full-stack application with:
-- Backend: Express server with JWT authentication, RFID operations, helmet management, master data CRUD, SSE streaming, and advanced analytics endpoints
-- Frontend: React application using Vite that implements authentication flows, real-time monitoring, dashboard analytics, and trend visualization
+- Backend: Express server with JWT authentication, RFID operations with scan sessions, helmet management with resume tracking, master data CRUD, SSE streaming, and advanced analytics endpoints
+- Frontend: React application using Vite that implements authentication flows, real-time monitoring, dashboard analytics, trend visualization, and product resume tracking
 
 **Section sources**
 - [app.js:1-62](file://backend/app.js#L1-L62)
 - [auth.js:1-31](file://backend/routes/auth.js#L1-L31)
-- [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
-- [helm.js:1-303](file://backend/routes/helm.js#L1-L303)
+- [rfid.js:1-142](file://backend/routes/rfid.js#L1-L142)
+- [helm.js:1-327](file://backend/routes/helm.js#L1-L327)
 
 ## Project Structure
 At a high level:
@@ -70,7 +73,7 @@ At a high level:
 - frontend/ contains the React app built with Vite with real-time monitoring and dashboard analytics capabilities
 - Authentication is handled via JWT tokens stored in localStorage with SSE token support
 - User data and operational data are managed through RESTful endpoints with proper validation
-- Analytics endpoints provide production statistics and trend visualization with timezone awareness
+- Analytics endpoints provide production statistics, trend visualization, and product resume tracking with timezone awareness
 
 ```mermaid
 graph TB
@@ -79,24 +82,29 @@ FE["React App<br/>Vite Dev Server"]
 AUTH["Auth State<br/>localStorage"]
 SSE["EventSource<br/>Real-time Stream"]
 DASHBOARD["Dashboard Components<br/>Overview & Trend Charts"]
-ANALYTICS["Analytics Layer<br/>Summary & Trend Fetchers"]
+ANALYTICS["Analytics Layer<br/>Summary, Trend & Resume Fetchers"]
+RESUME["Resume Tab<br/>Product Tracking"]
+SCAN["Scan Page<br/>RFID Session Control"]
 end
 subgraph "Backend"
 BE["Express Server<br/>Node.js"]
 AUTH_ROUTES["/api/auth/*<br/>JWT Authentication"]
 USER_ROUTES["/api/users/*<br/>CRUD Operations"]
-RFID_ROUTES["/api/rfid/*<br/>RFID Operations + SSE"]
-HELM_ROUTES["/api/helm/*<br/>Helmet Management + Summary + Trend"]
+RFID_ROUTES["/api/rfid/*<br/>RFID Operations + Scan Sessions + SSE"]
+HELM_ROUTES["/api/helm/*<br/>Helmet Management + Summary + Trend + Resume"]
 MASTER_ROUTES["/api/warna,/api/varian<br/>Master Data CRUD"]
 LOG_ROUTES["/api/scan-log/*<br/>Audit Logs"]
 DB["MariaDB<br/>Sequelize ORM"]
 MQTT["MQTT Bridge<br/>ESP32 Communication"]
+STORE["RFID Store<br/>Session Management"]
 end
 FE --> AUTH
 FE --> BE
 FE --> SSE
 FE --> DASHBOARD
 FE --> ANALYTICS
+FE --> RESUME
+FE --> SCAN
 BE --> AUTH_ROUTES
 BE --> USER_ROUTES
 BE --> RFID_ROUTES
@@ -105,41 +113,44 @@ BE --> MASTER_ROUTES
 BE --> LOG_ROUTES
 BE --> DB
 BE --> MQTT
+BE --> STORE
 ```
 
 **Diagram sources**
 - [app.js:35-41](file://backend/app.js#L35-L41)
-- [rfid.js:16-117](file://backend/routes/rfid.js#L16-L117)
-- [helm.js:11-303](file://backend/routes/helm.js#L11-L303)
-- [OverviewTab.jsx:1-263](file://frontend/src/components/OverviewTab.jsx#L1-L263)
+- [rfid.js:16-142](file://backend/routes/rfid.js#L16-L142)
+- [helm.js:11-327](file://backend/routes/helm.js#L11-L327)
+- [HelmResumeTab.jsx:1-324](file://frontend/src/components/HelmResumeTab.jsx#L1-L324)
+- [rfidStore.js:1-465](file://backend/lib/rfidStore.js#L1-L465)
 
 **Section sources**
 - [app.js:1-62](file://backend/app.js#L1-L62)
 
 ## Core Components
 - **Authentication System**: JWT-based authentication with secure password hashing and SSE token support
-- **RFID Operations**: Real-time RFID tag reading with control commands and status monitoring
-- **Helmet Management**: Complete CRUD operations for helmet registration with EPC tracking
-- **Production Analytics**: Summary statistics and KPI calculations for dashboard visualization with timezone-aware date filtering
-- **Trend Visualization**: Daily production trend data with timezone-aware date grouping and interactive chart rendering
+- **RFID Operations**: Real-time RFID tag reading with control commands, scan sessions, status monitoring, and session management
+- **Helmet Management**: Complete CRUD operations for helmet registration with EPC tracking and resume data aggregation
+- **Production Analytics**: Summary statistics, KPI calculations, and trend visualization with timezone-aware date filtering
+- **Product Resume Tracking**: Per-product production tracking showing all color+variant combinations with status breakdown
 - **Master Data Management**: Generic CRUD router for colors and variants with validation
 - **Audit Logging**: Scan history tracking with filtering and pagination
 - **Real-time Streaming**: Server-Sent Events for live dashboard updates
 - **Health Monitoring**: Application and database health check endpoints
 
 Key responsibilities:
-- Backend: Secure authentication, RFID operations, helmet management, production analytics, trend visualization, master data CRUD, audit logging, SSE streaming
-- Frontend: Authentication flows, session management, real-time monitoring, form validation, EventSource handling, dashboard components with interactive trend charts
+- Backend: Secure authentication, RFID operations with scan sessions, helmet management with resume tracking, production analytics, trend visualization, master data CRUD, audit logging, SSE streaming
+- Frontend: Authentication flows, session management, real-time monitoring, form validation, EventSource handling, dashboard components with interactive trend charts, product resume tracking, RFID scan session control
 
 **Section sources**
 - [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
-- [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
-- [helm.js:1-303](file://backend/routes/helm.js#L1-L303)
+- [rfid.js:1-142](file://backend/routes/rfid.js#L1-L142)
+- [helm.js:1-327](file://backend/routes/helm.js#L1-L327)
 - [master.js:1-113](file://backend/routes/master.js#L1-L113)
-- [OverviewTab.jsx:1-263](file://frontend/src/components/OverviewTab.jsx#L1-L263)
+- [HelmResumeTab.jsx:1-324](file://frontend/src/components/HelmResumeTab.jsx#L1-L324)
+- [rfidStore.js:1-465](file://backend/lib/rfidStore.js#L1-L465)
 
 ## Architecture Overview
-The runtime flow uses JWT tokens for stateless authentication with SSE for real-time data streaming. The frontend stores tokens in localStorage and includes them in subsequent requests, while SSE connections provide live updates without polling. Dashboard components now consume summary and trend endpoints for comprehensive production analytics with timezone-aware date processing.
+The runtime flow uses JWT tokens for stateless authentication with SSE for real-time data streaming. The frontend stores tokens in localStorage and includes them in subsequent requests, while SSE connections provide live updates without polling. Dashboard components now consume summary, trend, and resume endpoints for comprehensive production analytics with timezone-aware date processing. The new RFID scan session endpoint enables coordinated mode switching and scan actions in a single request.
 
 ```mermaid
 sequenceDiagram
@@ -148,6 +159,7 @@ participant Frontend as "React App"
 participant Backend as "Express Server"
 participant Database as "MariaDB"
 participant MQTT as "MQTT Broker"
+participant Store as "RFID Store"
 Note over Browser,Database : Registration Flow
 Browser->>Frontend : Submit registration form
 Frontend->>Backend : POST /api/users
@@ -173,22 +185,34 @@ Frontend->>Backend : GET /api/helm/trend?hari=7&offset=-420
 Backend->>Database : Group counts by date with timezone offset
 Database-->>Backend : Daily trend data
 Backend-->>Frontend : 200 OK {trend items}
+Frontend->>Backend : GET /api/helm/resume
+Backend->>Database : Aggregate by warna+varian+status
+Database-->>Backend : Product resume data
+Backend-->>Frontend : 200 OK {resume data}
+Note over Browser,Backend : RFID Scan Session
+Frontend->>Backend : POST /api/rfid/scan {mode, action}
+Backend->>Store : applyScanSession(mode, action)
+Store->>Store : Set record mode + scan command
+Store-->>Backend : Session result
+Backend->>MQTT : publishCommand()
+Backend-->>Frontend : 200 OK {scan session result}
 Note over Browser,Backend : SSE Connection
 Frontend->>Backend : GET /api/rfid/events?token=...
 Backend->>Backend : Add to SSE clients
 Backend-->>Frontend : text/event-stream
 Note over Browser,MQTT : RFID Scanning
 MQTT->>Backend : ESP32 telemetry data
-Backend->>Backend : Update RFID store
-Backend-->>Frontend : Push snapshot via SSE
+Backend->>Store : handleTelemetry()
+Store->>Store : Update RFID store
+Store-->>Frontend : Push snapshot via SSE
 ```
 
 **Diagram sources**
 - [LoginPage.jsx:23-42](file://frontend/src/pages/LoginPage.jsx#L23-L42)
 - [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
-- [helm.js:77-222](file://backend/routes/helm.js#L77-L222)
-- [rfid.js:21-47](file://backend/routes/rfid.js#L21-L47)
-- [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
+- [helm.js:77-168](file://backend/routes/helm.js#L77-L168)
+- [rfid.js:100-120](file://backend/routes/rfid.js#L100-L120)
+- [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
 
 ## Authentication Endpoints
 
@@ -483,7 +507,7 @@ Expected response:
 ```
 
 **Section sources**
-- [rfid.js:49-52](file://backend/routes/rfid.js#L49-L52)
+- [rfid.js:50-53](file://backend/routes/rfid.js#L50-L53)
 
 ### POST /api/rfid/control
 Purpose: Send control commands to RFID scanner device (mode switching, single tag operations).
@@ -524,7 +548,66 @@ Expected response:
 ```
 
 **Section sources**
-- [rfid.js:72-95](file://backend/routes/rfid.js#L72-L95)
+- [rfid.js:73-96](file://backend/routes/rfid.js#L73-L96)
+
+### POST /api/rfid/scan
+Purpose: Execute RFID scanning operations with coordinated mode switching and scan actions in a single request. This endpoint combines record mode setting and scan command execution for streamlined scanning workflows.
+
+- Method: POST
+- URL pattern: /api/rfid/scan
+- Authentication: Required (Bearer token)
+- Request body:
+  - mode: string — recording mode (registrasi/finish_good/muat) (required)
+  - action: string — scan action (single/multi/idle) (required)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object
+      - recordMode: string — current recording mode
+      - scanMode: string — current scan mode
+      - singlePending: boolean — single tag pending status
+      - commandSeq: number — command sequence number
+  - Error responses:
+    - 400 Bad Request: Invalid recording mode or scan action
+    - 401 Unauthorized: Missing or invalid JWT token
+- Example curl:
+  ```bash
+  curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"mode": "registrasi", "action": "single"}' http://localhost:3000/api/rfid/scan
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {
+    "recordMode": "registrasi",
+    "scanMode": "single",
+    "singlePending": true,
+    "commandSeq": 44
+  }
+}
+```
+
+Features:
+- **Coordinated Operations**: Sets recording mode and executes scan action in a single request
+- **Session Management**: Clears dedupe window and session scans for new scanning sessions
+- **Mode Synchronization**: Ensures device doesn't use stale modes during scanning operations
+- **Validation**: Validates both recording mode and scan action parameters
+- **State Broadcasting**: Updates all connected SSE clients with new state
+
+Usage patterns:
+- Single tag scanning: `{"mode": "registrasi", "action": "single"}`
+- Multi tag scanning: `{"mode": "finish_good", "action": "multi"}`
+- Idle mode: `{"mode": "muat", "action": "idle"}`
+
+**Updated** New endpoint for enhanced RFID scanning workflow coordination
+
+**Section sources**
+- [rfid.js:98-120](file://backend/routes/rfid.js#L98-L120)
+- [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
 
 ### POST /api/rfid/mode
 Purpose: Set the recording mode for RFID operations (registration, finish good, loading).
@@ -561,7 +644,7 @@ Expected response:
 ```
 
 **Section sources**
-- [rfid.js:97-108](file://backend/routes/rfid.js#L97-L108)
+- [rfid.js:122-133](file://backend/routes/rfid.js#L122-L133)
 
 ### POST /api/rfid/reset
 Purpose: Reset RFID scanner statistics and counters.
@@ -590,7 +673,7 @@ Expected response:
 ```
 
 **Section sources**
-- [rfid.js:110-114](file://backend/routes/rfid.js#L110-L114)
+- [rfid.js:135-139](file://backend/routes/rfid.js#L135-L139)
 
 ## Helmet Registration Endpoints
 
@@ -706,6 +789,88 @@ Usage in dashboard:
 - [OverviewTab.jsx:72-88](file://frontend/src/components/OverviewTab.jsx#L72-L88)
 - [HelmDataTab.jsx:113-124](file://frontend/src/components/HelmDataTab.jsx#L113-L124)
 
+### GET /api/helm/resume
+Purpose: Get per-product production resume data showing all color+variant combinations with status breakdown for comprehensive production tracking.
+
+- Method: GET
+- URL pattern: /api/helm/resume
+- Authentication: Required (Bearer token)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object
+      - total: number — total helmets across all products
+      - items: array — product resume data
+        - warnaId: number — color ID
+        - varianId: number — variant ID
+        - warna: string — color name
+        - varian: string — variant name
+        - total: number — total helmets for this product combination
+        - terdaftar: number — registered count
+        - finishGood: number — finish good count
+        - keluar: number — exited count
+  - Error responses:
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:3000/api/helm/resume
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {
+    "total": 156,
+    "items": [
+      {
+        "warnaId": 1,
+        "varianId": 1,
+        "warna": "Merah",
+        "varian": "Type A",
+        "total": 45,
+        "terdaftar": 20,
+        "finishGood": 18,
+        "keluar": 7
+      },
+      {
+        "warnaId": 2,
+        "varianId": 2,
+        "warna": "Biru",
+        "varian": "Type B",
+        "total": 32,
+        "terdaftar": 15,
+        "finishGood": 12,
+        "keluar": 5
+      }
+    ]
+  }
+}
+```
+
+Features:
+- **Complete Product Coverage**: Shows all color+variant combinations even without production data
+- **Status Breakdown**: Provides detailed status counts (terdaftar, finish_good, keluar) per product
+- **Sorted Results**: Items sorted by total count (descending), then color name, then variant name
+- **Zero-Filling**: Products without any helmets still appear with zero counts
+- **Performance Optimization**: Concurrent queries for master data and grouped counts
+- **Frontend Integration**: Used by HelmResumeTab component for product-level production tracking
+
+Usage patterns:
+- Production tracking dashboard for individual products
+- Quality control monitoring by product combination
+- Inventory analysis per color and variant
+- Production efficiency metrics per product type
+
+**New** Enhanced helmet production tracking with per-product resume data
+
+**Section sources**
+- [helm.js:107-168](file://backend/routes/helm.js#L107-L168)
+- [HelmResumeTab.jsx:80-127](file://frontend/src/components/HelmResumeTab.jsx#L80-L127)
+- [helm.js:82-84](file://frontend/src/lib/helm.js#L82-L84)
+
 ### GET /api/helm/trend
 Purpose: Get daily production trend data for chart visualization with timezone-aware date grouping and comprehensive parameter validation.
 
@@ -774,7 +939,7 @@ Frontend Integration:
 **Updated** Enhanced with comprehensive timezone support, parameter validation, and performance optimizations
 
 **Section sources**
-- [helm.js:185-222](file://backend/routes/helm.js#L185-L222)
+- [helm.js:185-236](file://backend/routes/helm.js#L185-L236)
 - [helm.js:158-179](file://backend/routes/helm.js#L158-L179)
 - [helm.js:156-183](file://backend/routes/helm.js#L156-L183)
 - [helm.js:76-80](file://frontend/src/lib/helm.js#L76-L80)
@@ -825,7 +990,7 @@ Expected response:
 ```
 
 **Section sources**
-- [helm.js:224-246](file://backend/routes/helm.js#L224-L246)
+- [helm.js:238-260](file://backend/routes/helm.js#L238-L260)
 
 ### PATCH /api/helm/:id
 Purpose: Update helmet registration details (color and variant only).
@@ -873,7 +1038,7 @@ Expected response:
 ```
 
 **Section sources**
-- [helm.js:248-274](file://backend/routes/helm.js#L248-L274)
+- [helm.js:262-302](file://backend/routes/helm.js#L262-L302)
 
 ### DELETE /api/helm/:id
 Purpose: Delete helmet registration (only if status is 'terdaftar').
@@ -912,7 +1077,7 @@ Expected response:
 ```
 
 **Section sources**
-- [helm.js:276-300](file://backend/routes/helm.js#L276-L300)
+- [helm.js:304-324](file://backend/routes/helm.js#L304-L324)
 
 ## Master Data Management Endpoints
 
@@ -1402,7 +1567,7 @@ data: {"rfid":"E200DEF456","rssi":-42,"pc":1235,"scanMode":"multi","recordMode":
 ```
 
 **Section sources**
-- [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
+- [rfid.js:55-71](file://backend/routes/rfid.js#L55-L71)
 - [rfid.js:39-47](file://backend/routes/rfid.js#L39-L47)
 
 ## Client-Side Integration
@@ -1422,40 +1587,73 @@ ResponseOK --> |Yes| SaveToken["Save token to localStorage"]
 ResponseOK --> |No| ShowError["Display error message"]
 SaveToken --> NavigateDashboard
 NavigateDashboard --> ConnectSSE["Connect to /api/rfid/events?token=..."]
-NavigateDashboard --> LoadDashboard["Load Summary & Trend Data"]
+NavigateDashboard --> LoadDashboard["Load Summary, Trend & Resume Data"]
 LoadDashboard --> FetchSummary["GET /api/helm/summary"]
 LoadDashboard --> FetchTrend["GET /api/helm/trend"]
+LoadDashboard --> FetchResume["GET /api/helm/resume"]
 FetchSummary --> DisplayKPI["Display KPI Cards"]
 FetchTrend --> RenderChart["Render Trend Chart"]
+FetchResume --> DisplayResume["Display Product Resume"]
 ConnectSSE --> HandleEvents["Handle real-time events"]
 ```
 
 **Diagram sources**
 - [LoginPage.jsx:14-42](file://frontend/src/pages/LoginPage.jsx#L14-L42)
 - [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-L105)
+- [HelmResumeTab.jsx:108-127](file://frontend/src/components/HelmResumeTab.jsx#L108-L127)
 
 ### Dashboard Analytics Integration
-The dashboard components now fetch summary statistics and trend data for comprehensive production analytics with timezone-aware processing.
+The dashboard components now fetch summary statistics, trend data, and resume data for comprehensive production analytics with timezone-aware processing.
 
 ```mermaid
 flowchart TD
 Dashboard["Dashboard Page"] --> OverviewTab["Overview Tab Component"]
+Dashboard --> HelmResumeTab["Helm Resume Tab Component"]
 OverviewTab --> FetchSummary["fetchSummary()"]
 OverviewTab --> FetchTrend["fetchTrend(hari)"]
+HelmResumeTab --> FetchResume["fetchHelmResume()"]
 FetchSummary --> APISummary["GET /api/helm/summary?sejak=..."]
 FetchTrend --> APITrend["GET /api/helm/trend?hari=&offset=..."]
+FetchResume --> APIResume["GET /api/helm/resume"]
 APISummary --> KPIDisplay["KPI Cards Display"]
 APITrend --> TrendChart["Trend Chart Rendering"]
+APIResume --> ResumeTable["Product Resume Table"]
 KPIDisplay --> Stats["Total, Terdaftar, Finish Good, Keluar"]
 Stats --> TodayStats["Today's Finish Good & Keluar"]
 TrendChart --> BarChart["Daily Production Bars"]
 BarChart --> Interactive["Hover Tooltips & Legend"]
+ResumeTable --> ProductBreakdown["Per-Product Status Breakdown"]
+ProductBreakdown --> CompositionBars["Visual Composition Bars"]
 ```
 
 **Diagram sources**
 - [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-L105)
-- [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
+- [HelmResumeTab.jsx:80-127](file://frontend/src/components/HelmResumeTab.jsx#L80-L127)
+- [helm.js:72-84](file://frontend/src/lib/helm.js#L72-L84)
 - [TrendChart.jsx:76-227](file://frontend/src/components/TrendChart.jsx#L76-L227)
+
+### RFID Scan Session Integration
+The scan page now uses the new /api/rfid/scan endpoint for coordinated scanning operations.
+
+```mermaid
+flowchart TD
+ScanPage["Scan Page"] --> StartScan["Start Scan Button"]
+StartScan --> APICall["POST /api/rfid/scan {mode, action}"]
+APICall --> ValidateRequest{"Valid Request?"}
+ValidateRequest --> |Invalid| ShowError["Show validation error"]
+ValidateRequest --> |Valid| ProcessSession["applyScanSession()"]
+ProcessSession --> SetMode["Set Record Mode"]
+ProcessMode --> ClearSession["Clear Session Scans"]
+ClearSession --> SetAction["Set Scan Action"]
+SetAction --> PublishCommand["publishCommand()"]
+PublishCommand --> BroadcastUpdate["Broadcast to SSE Clients"]
+BroadcastUpdate --> UpdateUI["Update UI with new state"]
+```
+
+**Diagram sources**
+- [rfid.js:98-120](file://backend/routes/rfid.js#L98-L120)
+- [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
+- [rfid.js:11-14](file://frontend/src/lib/rfid.js#L11-L14)
 
 ### Registration Flow
 User registration with form validation and API integration.
@@ -1486,17 +1684,19 @@ Key features:
 - Error handling and user feedback
 - EventSource connection management with automatic reconnection
 - SSE token passing via query parameter
-- **Enhanced**: Dashboard data fetching with summary and trend endpoints including timezone-aware processing
+- **Enhanced**: Dashboard data fetching with summary, trend, and resume endpoints including timezone-aware processing
 - **Enhanced**: Timezone-aware trend data processing for accurate daily charts with automatic offset calculation
+- **Enhanced**: RFID scan session coordination with single-request mode switching and scan actions
 
 **Section sources**
 - [LoginPage.jsx:1-110](file://frontend/src/pages/LoginPage.jsx#L1-L110)
 - [RegisterPage.jsx:1-175](file://frontend/src/pages/RegisterPage.jsx#L1-L175)
 - [session.js:1-20](file://frontend/src/lib/session.js#L1-L20)
 - [api.js:1-37](file://frontend/src/lib/api.js#L1-L37)
-- [rfid.js:1-38](file://frontend/src/lib/rfid.js#L1-L38)
-- [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
+- [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
+- [helm.js:72-84](file://frontend/src/lib/helm.js#L72-L84)
 - [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-L105)
+- [HelmResumeTab.jsx:108-127](file://frontend/src/components/HelmResumeTab.jsx#L108-L127)
 
 ## Security Considerations
 
@@ -1518,6 +1718,7 @@ Key features:
 - EPC validation with uppercase conversion and length limits
 - Master data validation with configurable maximum lengths
 - **Enhanced**: Trend parameter validation with strict range checking (hari: 1-90, offset: -840 to 840)
+- **Enhanced**: RFID scan session parameter validation for recording modes and scan actions
 
 ### Database Security
 - Sequelize ORM used for parameterized queries
@@ -1525,6 +1726,7 @@ Key features:
 - Proper error handling for database operations
 - Foreign key constraint protection for master data deletion
 - **Enhanced**: Timezone-safe date queries with DATE_ADD for trend calculations
+- **Enhanced**: Product resume aggregation with proper JOIN operations
 
 ### Authentication Middleware
 - All operational endpoints protected by requireAuth middleware
@@ -1538,6 +1740,7 @@ Key features:
 - [users.js:23-63](file://backend/routes/users.js#L23-L63)
 - [master.js:11-23](file://backend/routes/master.js#L11-L23)
 - [helm.js:185-191](file://backend/routes/helm.js#L185-L191)
+- [rfid.js:17](file://backend/routes/rfid.js#L17)
 
 ## Error Handling Patterns
 
@@ -1570,6 +1773,7 @@ All API endpoints follow a consistent error response format:
 - Invalid mode parameters: 400 Bad Request
 - Mode conflicts: 409 Conflict
 - Authentication failures: 401 Unauthorized
+- **Enhanced**: Scan session validation errors for invalid recording modes or scan actions
 
 ### Helmet-Specific Errors
 - EPC validation errors: 400 Bad Request
@@ -1580,7 +1784,7 @@ All API endpoints follow a consistent error response format:
 **Section sources**
 - [errors.js:1-20](file://backend/lib/errors.js#L1-L20)
 - [users.js:94-167](file://backend/routes/users.js#L94-L167)
-- [rfid.js:72-114](file://backend/routes/rfid.js#L72-L114)
+- [rfid.js:73-139](file://backend/routes/rfid.js#L73-L139)
 - [helm.js:185-191](file://backend/routes/helm.js#L185-L191)
 
 ## Troubleshooting Guide
@@ -1618,10 +1822,10 @@ All API endpoints follow a consistent error response format:
   - **Solution**: Verify timezone offset is correctly calculated from client
   - **Debug**: Check `-new Date().getTimezoneOffset()` calculation and offset range validation
 
-#### Database Connection Issues
-- **Issue**: Database health check fails
-  - **Solution**: Check database credentials and service availability
-  - **Debug**: Review database configuration and connection pool settings
+- **Issue**: Resume data not loading or incomplete
+  - **Solution**: Check /api/helm/resume endpoint availability and master data setup
+  - **Debug**: Verify warna and varian tables have data, check database connectivity
+  - **Debug**: Test resume endpoint directly with curl to verify product combinations
 
 #### RFID Operations Failures
 - **Issue**: Control commands not applied
@@ -1631,6 +1835,15 @@ All API endpoints follow a consistent error response format:
 - **Issue**: SSE stream disconnects frequently
   - **Solution**: Check network stability and proxy configurations
   - **Debug**: Monitor browser network tab for connection drops
+
+- **Issue**: Scan session endpoint returns validation errors
+  - **Solution**: Verify recording mode and scan action parameters are valid
+  - **Debug**: Check supported modes (registrasi/finish_good/muat) and actions (single/multi/idle)
+  - **Debug**: Verify JWT token is included in Authorization header
+
+- **Issue**: Scan session doesn't update device mode
+  - **Solution**: Ensure MQTT bridge is functioning and device is online
+  - **Debug**: Check publishCommand() calls and MQTT broker logs
 
 #### Helmet Registration Errors
 - **Issue**: EPC already registered error
@@ -1652,12 +1865,16 @@ All API endpoints follow a consistent error response format:
 
 #### Performance Issues
 - **Issue**: Slow dashboard loading times
-  - **Solution**: Implement caching for summary and trend endpoints
+  - **Solution**: Implement caching for summary, trend, and resume endpoints
   - **Debug**: Monitor database query performance and optimize complex aggregations
 
 - **Issue**: High memory usage with many SSE connections
   - **Solution**: Implement connection pooling and cleanup mechanisms
   - **Debug**: Monitor active SSE connections and implement timeout handling
+
+- **Issue**: Resume endpoint slow with large datasets
+  - **Solution**: Optimize product combination queries and consider pagination
+  - **Debug**: Monitor database query performance for GROUP BY operations
 
 ### Development Setup
 - Ensure both frontend and backend services are running
@@ -1665,21 +1882,25 @@ All API endpoints follow a consistent error response format:
 - Check database connectivity and migrations
 - Confirm MQTT broker is running for RFID operations
 - Test SSE connections in browser developer tools
-- **Enhanced**: Test summary and trend endpoints with various timezone offsets for accurate dashboard functionality
+- **Enhanced**: Test summary, trend, and resume endpoints with various timezone offsets for accurate dashboard functionality
+- **Enhanced**: Test RFID scan session endpoint with different mode and action combinations
 
 **Section sources**
 - [database.js:28-45](file://backend/config/database.js#L28-L45)
 - [app.js:32-36](file://backend/app.js#L32-L36)
 - [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
 - [helm.js:185-191](file://backend/routes/helm.js#L185-L191)
+- [rfid.js:98-120](file://backend/routes/rfid.js#L98-L120)
 
 ## Conclusion
-The API system provides a comprehensive foundation for RFID operations, helmet registration workflows, master data management, audit log access, and production analytics with robust security measures, proper error handling, and production-ready health monitoring. The JWT-based authentication ensures secure stateless sessions, while the real-time SSE streaming enables live dashboard updates without polling overhead. Advanced analytics endpoints provide timezone-aware production statistics and trend visualization for comprehensive dashboard insights.
+The API system provides a comprehensive foundation for RFID operations with enhanced scan session capabilities, helmet registration workflows with resume tracking, master data management, audit log access, and production analytics with robust security measures, proper error handling, and production-ready health monitoring. The JWT-based authentication ensures secure stateless sessions, while the real-time SSE streaming enables live dashboard updates without polling overhead. Advanced analytics endpoints provide timezone-aware production statistics, trend visualization, and per-product resume tracking for comprehensive dashboard insights.
 
 Key features implemented:
-- **Complete RFID Operations**: Scanner control, mode switching, statistics reset, and real-time monitoring
-- **Helmet Registration Workflow**: Full CRUD operations with EPC tracking and master data integration
-- **Production Analytics**: Summary statistics and trend visualization with timezone-aware date filtering
+- **Complete RFID Operations**: Scanner control, mode switching, scan sessions with coordinated operations, statistics reset, and real-time monitoring
+- **Enhanced Scan Sessions**: Single-request mode switching and scan action execution with session management
+- **Helmet Registration Workflow**: Full CRUD operations with EPC tracking, master data integration, and resume data aggregation
+- **Production Analytics**: Summary statistics, trend visualization, and per-product resume tracking with timezone-aware date filtering
+- **Product Resume Tracking**: Comprehensive per-product production tracking showing all color+variant combinations with status breakdown
 - **Timezone-Aware Trends**: Daily production trend data with client timezone support and parameter validation
 - **Master Data Management**: Generic CRUD router for colors and variants with validation and referential integrity
 - **Audit Logging**: Scan history tracking with filtering and pagination capabilities
@@ -1695,7 +1916,9 @@ For production deployment, consider implementing:
 - Load balancing considerations for SSE connections
 - Redis or similar for distributed SSE client management
 - Circuit breakers for external dependencies like MQTT broker
-- **Enhanced**: Caching layer for summary and trend endpoints to reduce database load
+- **Enhanced**: Caching layer for summary, trend, and resume endpoints to reduce database load
 - **Enhanced**: Performance monitoring for dashboard data aggregation queries
 - **Enhanced**: Timezone-aware caching strategies for analytics endpoints
 - **Enhanced**: Connection pooling optimization for high-concurrency scenarios
+- **Enhanced**: Scan session rate limiting to prevent device overload
+- **Enhanced**: Product resume query optimization for large datasets

@@ -279,11 +279,25 @@ router.patch('/:id', async (request, response) => {
       return fail(response, 404, 'Helm tidak ditemukan')
     }
 
-    await helm.update({ warnaId, varianId })
+    const changes = { warnaId, varianId }
+
+    // EPC opsional: dikirim saat koreksi label tag, bukan saat ubah produk saja.
+    if (request.body?.epc !== undefined) {
+      const epc =
+        typeof request.body.epc === 'string' ? request.body.epc.trim().toUpperCase() : ''
+
+      if (!epc || epc.length > 64) {
+        return fail(response, 400, 'epc wajib diisi (maksimal 64 karakter)')
+      }
+
+      changes.epc = epc
+    }
+
+    await helm.update(changes)
 
     response.json({ status: 'ok', data: await findHelmById(id) })
   } catch (error) {
-    failFromError(response, error)
+    failFromError(response, error, { conflict: 'EPC sudah terdaftar' })
   }
 })
 
@@ -299,10 +313,6 @@ router.delete('/:id', async (request, response) => {
 
     if (!helm) {
       return fail(response, 404, 'Helm tidak ditemukan')
-    }
-
-    if (helm.status !== 'terdaftar') {
-      return fail(response, 409, 'Hanya helm berstatus terdaftar yang dapat dihapus')
     }
 
     await helm.destroy()

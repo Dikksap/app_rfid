@@ -18,7 +18,6 @@
 - [frontend/src/App.jsx](file://frontend/src/App.jsx)
 - [frontend/src/pages/LoginPage.jsx](file://frontend/src/pages/LoginPage.jsx)
 - [frontend/src/pages/RegisterPage.jsx](file://frontend/src/pages/RegisterPage.jsx)
-- [frontend/src/pages/DashboardPage.jsx](file://frontend/src/pages/DashboardPage.jsx)
 - [frontend/src/lib/session.js](file://frontend/src/lib/session.js)
 - [backend/lib/mqttBridge.js](file://backend/lib/mqttBridge.js)
 - [backend/lib/helmService.js](file://backend/lib/helmService.js)
@@ -27,49 +26,58 @@
 - [frontend/src/components/MonitorStats.jsx](file://frontend/src/components/MonitorStats.jsx)
 - [frontend/src/components/DevicePanels.jsx](file://frontend/src/components/DevicePanels.jsx)
 - [mqtt/mosquitto.conf](file://mqtt/mosquitto.conf)
+- [frontend/src/components/AppShell.jsx](file://frontend/src/components/AppShell.jsx)
+- [frontend/src/pages/ScanPage.jsx](file://frontend/src/pages/ScanPage.jsx)
+- [frontend/src/pages/DevicePage.jsx](file://frontend/src/pages/DevicePage.jsx)
+- [frontend/src/components/HelmResumeTab.jsx](file://frontend/src/components/HelmResumeTab.jsx)
+- [frontend/src/components/HelmDataTab.jsx](file://frontend/src/components/HelmDataTab.jsx)
+- [frontend/src/lib/helm.js](file://frontend/src/lib/helm.js)
+- [backend/routes/helm.js](file://backend/routes/helm.js)
 </cite>
 
 ## Update Summary
 **Changes Made**
-- Updated Introduction to reflect transformation from simple starter template to complete RFID-based helmet tracking system with real-time MQTT communication
-- Enhanced Project Structure section to include MQTT broker service and RFID monitoring components
-- Added new Real-time Communication Architecture section covering MQTT integration and SSE streaming
-- Updated Core Components to include RFID device management, helmet tracking, and real-time monitoring
-- Revised Architecture Overview to show complete RFID workflow from ESP32 devices through MQTT to dashboard
-- Added RFID Helmet Tracking Features section documenting the production-ready monitoring solution
-- Updated Dependency Analysis to include MQTT client and real-time communication packages
-- Enhanced Troubleshooting Guide with MQTT-specific issues and RFID device connectivity problems
+- Updated Introduction to reflect the modernized shell-based UI architecture with responsive design and dedicated device management interface
+- Enhanced Project Structure section to include new shell components, mode-specific scan pages, and comprehensive helmet production tracking
+- Added new Modernized Shell Architecture section covering the responsive sidebar navigation and mode-separated workflows
+- Updated Core Components to include AppShell navigation system, dedicated DevicePage for device management, and mode-specific ScanPage implementations
+- Revised Helmet Production Tracking section to document the comprehensive resume functionality and per-product analytics
+- Updated Architecture Overview to show the complete workflow from separated scan modes through device management to production analytics
+- Enhanced RFID Helmet Tracking Features section with detailed mode-specific processing rules and resume analytics
 
 ## Table of Contents
 1. [Introduction](#introduction)
 2. [Project Structure](#project-structure)
 3. [Containerized Microservices Architecture](#containerized-microservices-architecture)
-4. [Real-time Communication Architecture](#real-time-communication-architecture)
-5. [Authentication & Security Architecture](#authentication--security-architecture)
-6. [Core Components](#core-components)
-7. [RFID Helmet Tracking Features](#rfid-helmet-tracking-features)
-8. [Architecture Overview](#architecture-overview)
-9. [Database Integration](#database-integration)
-10. [Detailed Component Analysis](#detailed-component-analysis)
-11. [Dependency Analysis](#dependency-analysis)
-12. [Performance Considerations](#performance-considerations)
-13. [Troubleshooting Guide](#troubleshooting-guide)
-14. [Conclusion](#conclusion)
+4. [Modernized Shell Architecture](#modernized-shell-architecture)
+5. [Real-time Communication Architecture](#real-time-communication-architecture)
+6. [Authentication & Security Architecture](#authentication--security-architecture)
+7. [Core Components](#core-components)
+8. [Mode-Separated Scan Workflows](#mode-separated-scan-workflows)
+9. [Dedicated Device Management Interface](#dedicated-device-management-interface)
+10. [Comprehensive Helmet Production Tracking](#comprehensive-helmet-production-tracking)
+11. [Architecture Overview](#architecture-overview)
+12. [Database Integration](#database-integration)
+13. [Detailed Component Analysis](#detailed-component-analysis)
+14. [Dependency Analysis](#dependency-analysis)
+15. [Performance Considerations](#performance-considerations)
+16. [Troubleshooting Guide](#troubleshooting-guide)
+17. [Conclusion](#conclusion)
 
 ## Introduction
-This project has evolved from a simple Express + React starter template into a comprehensive RFID-based helmet tracking system featuring real-time MQTT communication, complete user authentication, and production-ready monitoring capabilities. The application now provides a full-stack solution for managing helmet inventory with barcode scanning capabilities while maintaining the containerized microservices architecture that combines an Express backend with a React frontend built using Vite.
+This project has evolved from a simple Express + React starter template into a comprehensive RFID-based helmet tracking system featuring real-time MQTT communication, complete user authentication, and production-ready monitoring capabilities with a modernized shell-based UI architecture. The application now provides a full-stack solution for managing helmet inventory with barcode scanning capabilities while maintaining the containerized microservices architecture that combines an Express backend with a React frontend built using Vite.
 
-The enhanced stack includes Node.js, Express, React, Vite, MariaDB, Docker Compose, JWT authentication, bcrypt password hashing, MQTT messaging, and comprehensive real-time monitoring. The system demonstrates contemporary development patterns with clear separation of concerns, including database integration with MariaDB through Sequelize ORM, automated migrations using Umzug, secure user authentication workflows, and real-time device communication via MQTT protocol.
+The enhanced stack includes Node.js, Express, React, Vite, MariaDB, Docker Compose, JWT authentication, bcrypt password hashing, MQTT messaging, and comprehensive real-time monitoring. The system demonstrates contemporary development patterns with clear separation of concerns, including database integration with MariaDB through Sequelize ORM, automated migrations using Umzug, secure user authentication workflows, real-time device communication via MQTT protocol, and a responsive shell-based UI with mode-separated scan workflows.
 
 **Section sources**
 - [README.md:1-170](file://README.md#L1-L170)
 - [docker-compose.yml:1-83](file://docker-compose.yml#L1-L83)
 
 ## Project Structure
-The workspace follows a modern monorepo structure with clear separation between services and enhanced RFID tracking functionality:
+The workspace follows a modern monorepo structure with clear separation between services and enhanced RFID tracking functionality, now featuring a sophisticated shell-based UI architecture:
 
 - `backend/`: Contains the Express server, database configuration, migrations, models, authentication routes, and RFID processing logic
-- `frontend/`: Contains the React application, Vite build tooling, authentication pages, dashboard components, and real-time monitoring interfaces
+- `frontend/`: Contains the React application, Vite build tooling, authentication pages, dashboard components, real-time monitoring interfaces, and the new shell-based navigation system
 - `mqtt/`: Contains Mosquitto MQTT broker configuration for device communication
 - `docker-compose.yml`: Orchestrates all services including MariaDB database and MQTT broker
 - Root-level configuration files for development workflow
@@ -85,23 +93,28 @@ BApp["app.js"]
 BAuth["routes/auth.js"]
 BUUsers["routes/users.js"]
 BRfid["routes/rfid.js"]
+BHelm["routes/helm.js"]
 BConfig["config/database.js"]
 BMigrations["database/migrations/"]
 BModels["models/"]
 BScrips["scripts/migrate.js"]
 BMQTT["lib/mqttBridge.js"]
-BHelm["lib/helmService.js"]
+BHelmService["lib/helmService.js"]
 BRFID["lib/rfidStore.js"]
 BDocker["Dockerfile"]
 end
-subgraph "Frontend Service"
+subgraph "Frontend Service - Shell Architecture"
 FMain["src/main.jsx"]
 FApp["src/App.jsx"]
+FShell["components/AppShell.jsx"]
+FAuthLayout["components/AuthLayout.jsx"]
 FLP["pages/LoginPage.jsx"]
 FRP["pages/RegisterPage.jsx"]
-FDash["pages/DashboardPage.jsx"]
-FMonitor["components/MonitorStats.jsx"]
-FDevice["components/DevicePanels.jsx"]
+FScan["pages/ScanPage.jsx"]
+FDevice["pages/DevicePage.jsx"]
+FHelmData["components/HelmDataTab.jsx"]
+FHelmResume["components/HelmResumeTab.jsx"]
+FDevicePanels["components/DevicePanels.jsx"]
 FSess["lib/session.js"]
 FDocker["Dockerfile"]
 end
@@ -117,21 +130,26 @@ Backend --> BApp
 Backend --> BAuth
 Backend --> BUUsers
 Backend --> BRfid
+Backend --> BHelm
 Backend --> BConfig
 Backend --> BMigrations
 Backend --> BModels
 Backend --> BScrips
 Backend --> BMQTT
-Backend --> BHelm
+Backend --> BHelmService
 Backend --> BRFID
 Backend --> BDocker
 Frontend --> FMain
 Frontend --> FApp
+Frontend --> FShell
+Frontend --> FAuthLayout
 Frontend --> FLP
 Frontend --> FRP
-Frontend --> FDash
-Frontend --> FMonitor
+Frontend --> FScan
 Frontend --> FDevice
+Frontend --> FHelmData
+Frontend --> FHelmResume
+Frontend --> FDevicePanels
 Frontend --> FSess
 Frontend --> FDocker
 Mqtt --> Mosquitto
@@ -146,6 +164,7 @@ DBMaria --> DBData
 - [backend/app.js:1-62](file://backend/app.js#L1-L62)
 - [backend/lib/mqttBridge.js:1-130](file://backend/lib/mqttBridge.js#L1-L130)
 - [mqtt/mosquitto.conf:1-8](file://mqtt/mosquitto.conf#L1-L8)
+- [frontend/src/components/AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
 
 **Section sources**
 - [README.md:10-61](file://README.md#L10-L61)
@@ -199,6 +218,63 @@ FE-->>Dev : React application with real-time monitoring
 **Section sources**
 - [README.md:10-37](file://README.md#L10-L37)
 - [docker-compose.yml:1-83](file://docker-compose.yml#L1-L83)
+
+## Modernized Shell Architecture
+The application features a modernized shell-based UI architecture with responsive design, providing a cohesive navigation experience across all operational modes.
+
+### Shell Navigation System
+The AppShell component serves as the main application container, providing responsive sidebar navigation that adapts to different screen sizes:
+
+- **Responsive Sidebar**: Collapsible navigation that transforms into a drawer on mobile devices (≤960px breakpoint)
+- **Route-Aware Navigation**: Dynamic active state highlighting based on current route path
+- **User Identity Display**: Shows user initials, name, and email in the sidebar footer
+- **Session Management**: Integrated logout functionality with session clearing
+- **Animated Transitions**: Smooth page transitions using AnimatePresence and motion animations
+
+### Mode-Specific Navigation
+The navigation system supports seven distinct operational modes, each with dedicated pages and workflows:
+
+| Route | Label | Description | Icon |
+|-------|-------|-------------|------|
+| `/dashboard` | Ringkasan | Production KPIs and daily trends | LayoutDashboard |
+| `/pindai/registrasi` | Registrasi | Single tag registration with color/variant selection | ScanLine |
+| `/pindai/finish-good` | Finish good | Multi-scan finish good recording | PackageCheck |
+| `/pindai/muat` | Muat | Multi-scan loading/exiting recording | Truck |
+| `/data-helm` | Data helm | Helm list, filtering, and scan logs | Boxes |
+| `/master` | Master data | Color and variant management | ListTree |
+| `/device` | Daftar device | UHF gateway status, unique tags, and read statistics | Radio |
+
+### Responsive Design Features
+- **Mobile-First Approach**: Touch-friendly navigation with drawer menu on small screens
+- **Keyboard Accessibility**: Escape key closes drawer, proper ARIA labels throughout
+- **State Persistence**: Navigation collapse state saved to localStorage
+- **Viewport Detection**: Automatic adaptation based on screen size changes
+
+```mermaid
+flowchart TD
+Start(["Application Load"]) --> CheckSession{"User Session?"}
+CheckSession --> |No| Redirect["Redirect to Login"]
+CheckSession --> |Yes| InitShell["Initialize AppShell"]
+InitShell --> DetectViewport{"Screen Width ≤ 960px?"}
+DetectViewport --> |Yes| MobileNav["Mobile Drawer Navigation"]
+DetectViewport --> |No| DesktopNav["Desktop Sidebar Navigation"]
+MobileNav --> UserAction["User Navigation Action"]
+DesktopNav --> UserAction
+UserAction --> RouteChange["Route Change"]
+RouteChange --> UpdateActive["Update Active State"]
+UpdateActive --> RenderContent["Render Page Content"]
+RenderContent --> MonitorStatus{"On Device Page?"}
+MonitorStatus --> |Yes| ShowStatus["Show MQTT Status Indicators"]
+MonitorStatus --> |No| HideStatus["Hide Status Indicators"]
+ShowStatus --> Ready["Ready for Interaction"]
+HideStatus --> Ready
+```
+
+**Diagram sources**
+- [frontend/src/components/AppShell.jsx:86-351](file://frontend/src/components/AppShell.jsx#L86-L351)
+
+**Section sources**
+- [frontend/src/components/AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
 
 ## Real-time Communication Architecture
 The application implements a sophisticated real-time communication system using MQTT protocol for device-to-server communication and Server-Sent Events (SSE) for server-to-client updates.
@@ -315,12 +391,14 @@ A production-ready Express server with comprehensive database integration, authe
 - **Container Optimization**: Alpine-based images with development mode support
 
 ### Frontend Service (React + Vite + Auth + Real-time Monitoring)
-A modern single-page application with authentication, RFID monitoring, and helmet tracking:
+A modern single-page application with authentication, RFID monitoring, and helmet tracking featuring the new shell-based architecture:
 
+- **Shell Navigation**: Responsive sidebar navigation with mode-specific workflows
 - **Authentication Pages**: Login and registration forms with client-side validation
 - **Protected Dashboard**: Route protection based on authentication status
 - **Real-time Monitoring**: Live RFID device status, statistics, and scan results via SSE
 - **Helmet Management**: Complete CRUD operations for helmet inventory tracking
+- **Mode-Specific Pages**: Dedicated pages for registration, finish good, and loading operations
 - **Hot Reloading**: Instant feedback during development with file watching
 - **API Proxying**: Seamless communication with backend during development
 - **Build Optimization**: Production-ready builds with code splitting
@@ -348,32 +426,41 @@ A robust relational database with persistent storage:
 - [frontend/package.json:1-25](file://frontend/package.json#L1-L25)
 - [mqtt/mosquitto.conf:1-8](file://mqtt/mosquitto.conf#L1-L8)
 
-## RFID Helmet Tracking Features
-The application includes a comprehensive RFID-based helmet tracking system for production environments with real-time monitoring and device management.
+## Mode-Separated Scan Workflows
+The application implements distinct scan workflows for each operational mode, providing specialized interfaces and processing logic for registration, finish good, and loading operations.
 
-### Device Communication Protocol
-- **MQTT Topics**: Standardized topic structure for telemetry, status, and commands
-- **Telemetry Data**: EPC codes, RSSI signal strength, packet counts, and device identifiers
-- **Status Updates**: Online/offline detection with last seen timestamps
-- **Command Interface**: Single scan, multi scan, and idle modes with sequence numbers
+### Registration Mode (`/pindai/registrasi`)
+Single-scan workflow for registering new EPC tags with color and variant selection:
 
-### Helmet Lifecycle Management
-- **Registration Mode**: Accepts new EPC tags and prompts for color and variant selection
-- **Finish Good Mode**: Marks helmets as completed with timestamp recording
-- **Loading Mode**: Records helmets leaving the facility with exit timestamps
-- **Status Transitions**: Conditional updates ensuring one status change per helmet
+- **Single Scan Operation**: One click scans one tag, then prompts for product details
+- **Pending EPC Management**: Stores EPC temporarily until color/variant selection is complete
+- **Form Integration**: Seamlessly integrates with HelmRegisterForm for product specification
+- **Validation**: Ensures new tags are not already registered in the system
 
-### Real-time Monitoring Dashboard
-- **Device Status**: Live online/offline indicators with connection quality metrics
-- **Scan Statistics**: Total packets, unique tags, duplicate detection, and read counts
-- **Activity Feed**: Recent RFID scans with timestamps and signal strength
-- **Control Interface**: Remote device control with command confirmation
+### Finish Good Mode (`/pindai/finish-good`)
+Multi-scan workflow for marking helmets as completed after quality control:
 
-### Data Processing and Storage
-- **Duplicate Detection**: Server-side deduplication window to prevent duplicate reads
-- **Tag Indexing**: In-memory tag tracking with automatic cleanup of old entries
-- **Scan Logging**: Persistent database records of all scan attempts and results
-- **Statistical Aggregation**: Real-time counters for operational analytics
+- **Multi-Scan Operation**: Continuous scanning until manually stopped
+- **Status Transition**: Moves helmets from `terdaftar` to `finish_good` status
+- **Timestamp Recording**: Records finish good timestamp for production tracking
+- **Duplicate Prevention**: Ignores already finished goods to prevent double counting
+
+### Loading Mode (`/pindai/muat`)
+Multi-scan workflow for recording helmets leaving the facility:
+
+- **Multi-Scan Operation**: Continuous scanning for batch loading operations
+- **Status Transition**: Moves helmets from `finish_good` to `keluar` status
+- **Exit Timestamp**: Records departure time for logistics tracking
+- **Conditional Processing**: Only processes helmets that have been marked as finish good
+
+### Mode Processing Rules
+Each mode enforces strict business rules to ensure data integrity:
+
+| Mode | New Tag | `terdaftar` | `finish_good` | `keluar` |
+|------|---------|-------------|---------------|----------|
+| Registrasi | Accept → Form | Reject | Reject | Reject |
+| Finish good | Reject | → `finish_good` + timestamp | Ignore | Reject |
+| Muat | Reject | Reject | → `keluar` + timestamp | Ignore |
 
 ```mermaid
 flowchart TD
@@ -415,10 +502,136 @@ Broadcast --> Dashboard["Real-time Dashboard Update"]
 - [README.md:84-109](file://README.md#L84-L109)
 - [backend/lib/helmService.js:1-117](file://backend/lib/helmService.js#L1-L117)
 - [backend/lib/rfidStore.js:1-404](file://backend/lib/rfidStore.js#L1-L404)
-- [frontend/src/components/MonitorStats.jsx:1-84](file://frontend/src/components/MonitorStats.jsx#L1-L84)
+- [frontend/src/pages/ScanPage.jsx:1-100](file://frontend/src/pages/ScanPage.jsx#L1-L100)
+
+## Dedicated Device Management Interface
+The application provides a comprehensive device management interface exclusively accessible through the `/device` route, offering detailed technical information and control capabilities for RFID gateways.
+
+### Device Status Monitoring
+The DevicePage component consolidates all device-related information and controls:
+
+- **Real-time Status**: Live online/offline indicators with connection quality metrics
+- **Technical Details**: ESP32 device ID, WiFi status, counter values, and broker connectivity
+- **Last Read Information**: Most recent RFID tag with RSSI signal strength and packet count
+- **Control Interface**: Remote device control with command confirmation dialogs
+
+### Statistical Analytics
+Comprehensive statistics display for RFID operations:
+
+- **Total Packets**: Cumulative RFID read attempts
+- **Unique Tags**: Distinct EPC codes detected
+- **Duplicate Detection**: Count of repeated tag reads within deduplication window
+- **Signal Quality**: Average RSSI values for antenna optimization
+- **Activity Feed**: Recent scan activities with timestamps and results
+
+### Manual Control Operations
+Direct control over RFID scanner operations:
+
+- **Scan Control**: Start/stop single or multi-scan operations remotely
+- **Statistics Reset**: Clear in-memory statistics with confirmation dialog
+- **Command Queue**: Sequential command execution with acknowledgment
+- **Status Feedback**: Real-time command execution status
+
+### Technical Information Panels
+Detailed ESP32 device information organized in collapsible sections:
+
+- **Basic Info**: Device identifier, record mode, last seen timestamp
+- **Network Status**: WiFi connectivity, MQTT broker connection, port information
+- **Operational Metrics**: Packet counters, scan sequences, device health indicators
+- **Recent Activity**: Last RFID read with signal strength and timing information
+
+```mermaid
+flowchart TD
+DevicePage["Device Page"] --> StatusPanel["Device Status Panel"]
+DevicePage --> StatsPanel["Statistics Panel"]
+DevicePage --> ControlPanel["Control Panel"]
+DevicePage --> TechInfo["Technical Info Panel"]
+StatusPanel --> OnlineIndicator["Online/Offline Indicator"]
+StatusPanel --> SignalStrength["RSSI Signal Strength"]
+StatsPanel --> TotalPackets["Total Packet Count"]
+StatsPanel --> UniqueTags["Unique Tag Count"]
+StatsPanel --> DuplicateCount["Duplicate Detection"]
+ControlPanel --> ScanControl["Scan Start/Stop"]
+ControlPanel --> ResetStats["Reset Statistics"]
+TechInfo --> DeviceDetails["Device ID & Network"]
+TechInfo --> OperationalMetrics["Counter & Status"]
+TechInfo --> RecentActivity["Last Read Activity"]
+```
+
+**Diagram sources**
+- [frontend/src/pages/DevicePage.jsx:1-46](file://frontend/src/pages/DevicePage.jsx#L1-L46)
+- [frontend/src/components/DevicePanels.jsx:1-82](file://frontend/src/components/DevicePanels.jsx#L1-L82)
+
+**Section sources**
+- [frontend/src/pages/DevicePage.jsx:1-46](file://frontend/src/pages/DevicePage.jsx#L1-L46)
+- [frontend/src/components/DevicePanels.jsx:1-82](file://frontend/src/components/DevicePanels.jsx#L1-L82)
+
+## Comprehensive Helmet Production Tracking
+The application provides extensive helmet production tracking capabilities with per-product analytics, trend analysis, and comprehensive logging for production monitoring.
+
+### Per-Product Resume Analytics
+The HelmResumeTab component offers detailed per-product production analytics:
+
+- **Product Grouping**: Aggregates data by color and variant combinations
+- **Status Breakdown**: Shows counts for registered, finish good, and exited helmets per product
+- **Composition Bars**: Visual representation of production flow distribution
+- **Filtering & Search**: Search by product name and filter by status presence
+- **Column Customization**: Toggle visibility of total, status counts, and composition columns
+
+### Production Summary Dashboard
+The HelmDataTab component provides comprehensive production overview:
+
+- **Daily Statistics**: Today's finish good and exit counts alongside total inventory
+- **Inventory Management**: Full CRUD operations for helmet records
+- **Status Filtering**: Filter helmets by current production status
+- **Search Functionality**: Search by EPC code for quick record lookup
+- **Scan Log Integration**: View recent scan activities and their results
+
+### Trend Analysis
+Historical production trend analysis with customizable time ranges:
+
+- **7-Day Trends**: Default weekly view of finish good and exit patterns
+- **Customizable Range**: Support for 1-90 day historical analysis
+- **Timezone Handling**: Local timezone-aware date calculations
+- **Visual Charts**: Interactive trend charts showing production patterns
+
+### Data Integrity and Validation
+Robust data validation and business rule enforcement:
+
+- **Conditional Updates**: Status transitions only allowed when current status matches expected state
+- **Duplicate Prevention**: Prevents double-counting through conditional updates
+- **Master Data Validation**: Ensures color and variant references exist before helmet creation
+- **Audit Logging**: All scan activities logged with results and explanations
+
+```mermaid
+flowchart TD
+HelmData["Helm Data Tab"] --> Summary["Production Summary"]
+HelmData --> Inventory["Inventory Management"]
+HelmData --> ScanLog["Scan Log"]
+HelmResume["Helm Resume Tab"] --> ProductAnalytics["Per-Product Analytics"]
+HelmResume --> CompositionBars["Composition Visualization"]
+Summary --> DailyStats["Daily Statistics"]
+Summary --> TrendAnalysis["Trend Analysis"]
+Inventory --> CRUD["CRUD Operations"]
+Inventory --> Filtering["Status Filtering"]
+Inventory --> Search["EPC Search"]
+ProductAnalytics --> StatusBreakdown["Status Breakdown"]
+ProductAnalytics --> ProductGrouping["Product Grouping"]
+```
+
+**Diagram sources**
+- [frontend/src/components/HelmDataTab.jsx:1-556](file://frontend/src/components/HelmDataTab.jsx#L1-L556)
+- [frontend/src/components/HelmResumeTab.jsx:1-324](file://frontend/src/components/HelmResumeTab.jsx#L1-L324)
+- [backend/routes/helm.js:77-327](file://backend/routes/helm.js#L77-L327)
+
+**Section sources**
+- [frontend/src/components/HelmDataTab.jsx:1-556](file://frontend/src/components/HelmDataTab.jsx#L1-L556)
+- [frontend/src/components/HelmResumeTab.jsx:1-324](file://frontend/src/components/HelmResumeTab.jsx#L1-L324)
+- [frontend/src/lib/helm.js:1-118](file://frontend/src/lib/helm.js#L1-L118)
+- [backend/routes/helm.js:1-327](file://backend/routes/helm.js#L1-L327)
 
 ## Architecture Overview
-The application follows a modern microservices pattern with clear service boundaries and containerized deployment, enhanced with comprehensive authentication, RFID tracking, and real-time communication:
+The application follows a modern microservices pattern with clear service boundaries and containerized deployment, enhanced with comprehensive authentication, RFID tracking, and real-time communication, now featuring a sophisticated shell-based UI architecture:
 
 ```mermaid
 graph TB
@@ -427,10 +640,16 @@ FE --> BE["Backend Service<br/>Express API:3000"]
 BE --> DB["Database Service<br/>MariaDB:3306"]
 BE --> MQTT["MQTT Broker<br/>Mosquitto:1883"]
 ESP32["ESP32 Devices"] --> MQTT
-subgraph "Authentication Flow"
+subgraph "Shell-Based UI Architecture"
+Shell["AppShell<br/>Navigation & Layout"]
 AuthPages["Auth Pages<br/>Login/Register"]
-ProtectedRoutes["Protected Routes<br/>Dashboard Only"]
+ModePages["Mode Pages<br/>Registrasi/Finish Good/Muat"]
+DevicePage["Device Page<br/>Management Interface"]
+DataTabs["Data Tabs<br/>Helm Data & Resume"]
+end
+subgraph "Authentication Flow"
 TokenStorage["JWT Token<br/>localStorage"]
+ProtectedRoutes["Protected Routes<br/>Shell Protected"]
 end
 subgraph "Real-time Communication"
 SSEStream["SSE Stream<br/>Real-time Updates"]
@@ -447,10 +666,13 @@ Nginx["Web Server<br/>Serve Static"]
 end
 Client --> FEProxy
 FEProxy --> FE
-FE --> AuthPages
+FE --> Shell
+Shell --> AuthPages
+Shell --> ModePages
+Shell --> DevicePage
+Shell --> DataTabs
 AuthPages --> ProtectedRoutes
-ProtectedRoutes --> BE
-FE --> TokenStorage
+ProtectedRoutes --> TokenStorage
 FE --> SSEStream
 BE --> DB
 BE --> MQTTBridge
@@ -465,12 +687,14 @@ ESP32 --> MQTT
 - **Backend-to-MQTT**: MQTT client for real-time device communication
 - **Device-to-Server**: MQTT protocol for bidirectional communication with ESP32 devices
 - **Server-to-Client**: SSE streaming for real-time dashboard updates
+- **Shell Navigation**: Client-side routing with protected route guards
 
 **Diagram sources**
 - [frontend/vite.config.js:7-11](file://frontend/vite.config.js#L7-L11)
 - [backend/config/database.js:4-26](file://backend/config/database.js#L4-L26)
 - [backend/lib/mqttBridge.js:18-85](file://backend/lib/mqttBridge.js#L18-L85)
 - [backend/routes/rfid.js:18-70](file://backend/routes/rfid.js#L18-L70)
+- [frontend/src/components/AppShell.jsx:86-351](file://frontend/src/components/AppShell.jsx#L86-L351)
 
 **Section sources**
 - [README.md:63-69](file://README.md#L63-L69)
@@ -542,9 +766,11 @@ ConnectDB --> RegisterRoutes["Register API Routes"]
 RegisterRoutes --> AuthRoutes["Auth Routes (/api/auth)"]
 RegisterRoutes --> UserRoutes["User Routes (/api/users)"]
 RegisterRoutes --> RfidRoutes["RFID Routes (/api/rfid)"]
+RegisterRoutes --> HelmRoutes["Helm Routes (/api/helm)"]
 AuthRoutes --> StartListening["Listen on Port"]
 UserRoutes --> StartListening
 RfidRoutes --> StartListening
+HelmRoutes --> StartListening
 StartListening --> StartMQTT["Start MQTT Bridge"]
 StartMQTT --> StartSSE["Start SSE Ping"]
 StartSSE --> Ready(["Ready to Serve Requests"])
@@ -559,7 +785,7 @@ StartSSE --> Ready(["Ready to Serve Requests"])
 - [backend/app.js:1-62](file://backend/app.js#L1-L62)
 - [backend/package.json:1-24](file://backend/package.json#L1-L24)
 
-### Frontend: React Application with Authentication, Real-time Monitoring & Helmet Management
+### Frontend: React Application with Shell Architecture, Authentication, Real-time Monitoring & Helmet Management
 Responsibilities:
 - Mount React application into DOM
 - Provide development-time API proxying
@@ -568,6 +794,7 @@ Responsibilities:
 - Connect to SSE streams for real-time RFID updates
 - Display live device status and scan statistics
 - Implement helmet registration and management interfaces
+- Provide responsive shell navigation with mode-specific workflows
 - Optimize build process for production deployment
 
 ```mermaid
@@ -575,37 +802,41 @@ sequenceDiagram
 participant Browser as "Browser"
 participant Vite as "Vite Dev Server"
 participant App as "React App"
+participant Shell as "AppShell"
 participant Auth as "Auth Pages"
-participant Dashboard as "Dashboard"
+participant ModePages as "Mode Pages"
+participant DevicePage as "Device Page"
 participant SSE as "SSE Stream"
 participant Proxy as "API Proxy"
 participant Backend as "Express API"
 Browser->>Vite : Request index.html
 Vite-->>Browser : Serve HTML + JS bundle
 Browser->>App : Initialize React app
-App->>Auth : Render login/register pages
+App->>Shell : Initialize shell navigation
+Shell->>Auth : Render login/register pages
 Auth->>Proxy : POST /api/auth/login
 Proxy->>Backend : Forward to localhost : 3000
 Backend-->>Proxy : JWT token + user info
 Proxy-->>Auth : Auth response
-Auth-->>App : Update auth state
-App->>Dashboard : Navigate to protected route
-Dashboard->>SSE : Connect to /api/rfid/events
+Auth-->>Shell : Update auth state
+Shell->>ModePages : Navigate to scan pages
+Shell->>DevicePage : Navigate to device management
+Shell->>SSE : Connect to /api/rfid/events
 SSE->>Backend : Establish SSE connection
 Backend-->>SSE : Real-time RFID updates
-SSE-->>Dashboard : Push snapshot updates
-Dashboard->>Proxy : GET /api/users
+SSE-->>Shell : Push snapshot updates
+Shell->>Proxy : GET /api/users
 Proxy->>Backend : Forward to localhost : 3000
 Backend-->>Proxy : User data
-Proxy-->>Dashboard : User data
-Dashboard-->>Browser : Render dashboard UI with live data
+Proxy-->>Shell : User data
+Shell-->>Browser : Render shell UI with live data
 ```
 
 **Diagram sources**
 - [frontend/src/main.jsx:1-11](file://frontend/src/main.jsx#L1-L11)
 - [frontend/src/App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
+- [frontend/src/components/AppShell.jsx:86-351](file://frontend/src/components/AppShell.jsx#L86-L351)
 - [frontend/src/pages/LoginPage.jsx:18-43](file://frontend/src/pages/LoginPage.jsx#L18-L43)
-- [frontend/src/pages/DashboardPage.jsx:88-102](file://frontend/src/pages/DashboardPage.jsx#L88-L102)
 
 **Section sources**
 - [frontend/package.json:1-25](file://frontend/package.json#L1-L25)
@@ -657,6 +888,8 @@ The project uses modern, well-maintained dependencies optimized for both develop
 - **react-dom**: DOM bindings for React applications
 - **react-router-dom**: Client-side routing with protected routes
 - **vite**: Next-generation build tool with instant HMR
+- **motion**: Animation library for smooth transitions
+- **lucide-react**: Icon library for consistent visual design
 - **oxlint**: Fast linting tool for code quality
 
 ```mermaid
@@ -676,6 +909,8 @@ R["react"]
 RD["react-dom"]
 RR["react-router-dom"]
 V["vite"]
+MO["motion"]
+LR["lucide-react"]
 RP["@vitejs/plugin-react"]
 OL["oxlint"]
 end
@@ -691,6 +926,8 @@ MQTT["mqttBridge.js"] --> MQ
 Main["main.jsx"] --> R
 Main --> RD
 Router["App.jsx"] --> RR
+Shell["AppShell.jsx"] --> MO
+Shell --> LR
 ViteCfg["vite.config.js"] --> RP
 ViteCfg --> V
 ```
@@ -753,6 +990,12 @@ ViteCfg --> V
 - **Command Execution Failures**: Check command sequence numbers and device state
 - **Signal Strength Issues**: Monitor RSSI values and adjust antenna positioning
 
+### Shell Navigation Issues
+- **Route Protection**: Verify JWT token validity for protected routes
+- **Responsive Design**: Check viewport breakpoints for mobile/desktop layouts
+- **Drawer Menu**: Ensure proper keyboard navigation and escape key handling
+- **State Persistence**: Verify localStorage access for navigation preferences
+
 ### Database Connectivity
 - **Connection Timeouts**: Increase retry attempts or adjust connection pool settings
 - **Authentication Failures**: Verify database credentials in environment variables
@@ -796,10 +1039,10 @@ curl -N http://localhost:3000/api/rfid/events?token=YOUR_JWT_TOKEN
 - [docker-compose.yml:16-21](file://docker-compose.yml#L16-L21)
 
 ## Conclusion
-This transformed application represents a significant evolution from a simple starter template to a comprehensive RFID-based helmet tracking system with full authentication capabilities and real-time monitoring. The addition of MQTT messaging, bcrypt password security, SSE streaming, and a complete user workflow from registration through dashboard access demonstrates modern full-stack development practices.
+This transformed application represents a significant evolution from a simple starter template to a comprehensive RFID-based helmet tracking system with full authentication capabilities, real-time monitoring, and a modernized shell-based UI architecture. The addition of MQTT messaging, bcrypt password security, SSE streaming, a complete user workflow from registration through dashboard access, and responsive navigation demonstrates modern full-stack development practices.
 
-The system maintains the original benefits of containerized microservices architecture while adding enterprise-grade security features, real-time device communication, and comprehensive helmet tracking capabilities. The separation of concerns between frontend, backend, database, and MQTT services enables independent scaling, testing, and deployment while maintaining development simplicity through Docker Compose orchestration.
+The system maintains the original benefits of containerized microservices architecture while adding enterprise-grade security features, real-time device communication, comprehensive helmet tracking capabilities, and a sophisticated shell-based interface with mode-separated workflows. The separation of concerns between frontend, backend, database, and MQTT services enables independent scaling, testing, and deployment while maintaining development simplicity through Docker Compose orchestration.
 
 The integration of MariaDB with Sequelize ORM and Umzug migrations provides a robust foundation for data-driven applications, while the MQTT bridge enables real-time communication with ESP32 devices. The containerized approach ensures consistency across development, staging, and production environments. Beginners benefit from the clear separation of concerns and comprehensive documentation, while experienced developers gain a production-ready template that can be extended with additional services, advanced authentication methods, caching layers, and monitoring tools.
 
-The architecture supports modern development practices including continuous integration, automated testing, and blue-green deployments, making it suitable for both learning purposes and production applications. The RFID helmet tracking features provide practical business value while demonstrating real-world application patterns for IoT device communication, real-time monitoring, and inventory management workflows.
+The architecture supports modern development practices including continuous integration, automated testing, and blue-green deployments, making it suitable for both learning purposes and production applications. The RFID helmet tracking features provide practical business value while demonstrating real-world application patterns for IoT device communication, real-time monitoring, inventory management workflows, and comprehensive production analytics with per-product resume tracking.
