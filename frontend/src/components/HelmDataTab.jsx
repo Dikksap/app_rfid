@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react'
 import {
+  ArrowUpRight,
+  Boxes,
+  CircleAlert,
+  ClipboardList,
+  PackageCheck,
+  Search,
+  Trash2,
+  Truck,
+  Warehouse,
+  X,
+} from 'lucide-react'
+import {
   deleteHelm,
   fetchHelm,
   fetchScanLog,
@@ -8,13 +20,34 @@ import {
   MODE_LABELS,
   RESULT_BADGE,
   RESULT_LABELS,
+  STATUS_BADGE,
   STATUS_LABELS,
 } from '../lib/helm.js'
+import ConfirmDialog from './ui/ConfirmDialog.jsx'
+import EmptyState from './ui/EmptyState.jsx'
+import { useToast } from './ui/toastContext.js'
 
-function Stat({ label, value }) {
+const STATS = [
+  { key: 'total', label: 'Total helm', icon: Boxes },
+  { key: 'terdaftar', label: 'Terdaftar', icon: ClipboardList, tone: 'primary' },
+  { key: 'finish_good', label: 'Finish good (stok)', icon: Warehouse, tone: 'secondary' },
+  { key: 'keluar', label: 'Keluar', icon: Truck, tone: 'tertiary' },
+  { key: 'finishGoodHariIni', label: 'Finish good hari ini', icon: PackageCheck },
+  { key: 'keluarHariIni', label: 'Keluar hari ini', icon: ArrowUpRight },
+]
+
+const SKELETON_ROWS = [0, 1, 2, 3, 4]
+const SKELETON_CELLS = [0, 1, 2, 3, 4, 5, 6, 7]
+
+function Stat({ label, value, icon: Icon, tone = '' }) {
   return (
-    <div className="stat">
-      <span className="stat__label">{label}</span>
+    <div className={`stat${tone ? ` stat--${tone}` : ''}`}>
+      <div className="stat__head">
+        <span className="stat__icon" aria-hidden="true">
+          <Icon className="icon" />
+        </span>
+        <span className="stat__label">{label}</span>
+      </div>
       <span className="stat__value">{value ?? '-'}</span>
     </div>
   )
@@ -26,6 +59,7 @@ function loadAll(status, query) {
 
 // refreshKey berubah setiap ada hasil scan baru sehingga data dimuat ulang.
 function HelmDataTab({ refreshKey }) {
+  const { notify } = useToast()
   const [summary, setSummary] = useState(null)
   const [rows, setRows] = useState([])
   const [logs, setLogs] = useState([])
@@ -33,6 +67,11 @@ function HelmDataTab({ refreshKey }) {
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
+  const [pendingDelete, setPendingDelete] = useState(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+
+  // Skeleton hanya untuk pemuatan pertama agar refresh saat scan tidak berkedip.
+  const loading = summary === null
 
   useEffect(() => {
     let active = true
@@ -57,37 +96,64 @@ function HelmDataTab({ refreshKey }) {
     }
   }, [status, query, refreshKey, reloadCount])
 
-  async function handleDelete(helm) {
-    if (!window.confirm(`Hapus registrasi helm ${helm.epc}?`)) {
-      return
-    }
+  async function handleConfirmDelete() {
+    setDeleteBusy(true)
 
     try {
-      await deleteHelm(helm.id)
+      await deleteHelm(pendingDelete.id)
+      notify({ message: `Registrasi helm ${pendingDelete.epc} dihapus.` })
+      setPendingDelete(null)
       setReloadCount((count) => count + 1)
     } catch (requestError) {
       setError(requestError.message)
+    } finally {
+      setDeleteBusy(false)
     }
   }
+
+  function resetFilters() {
+    setStatus('')
+    setQuery('')
+  }
+
+  const filtered = Boolean(status || query.trim())
 
   return (
     <>
       <section className="panel">
         <h2 className="panel__title">Ringkasan produksi</h2>
         <div className="stats">
-          <Stat label="Total helm" value={summary?.total} />
-          <Stat label="Terdaftar" value={summary?.terdaftar} />
-          <Stat label="Finish good (stok)" value={summary?.finish_good} />
-          <Stat label="Keluar" value={summary?.keluar} />
-          <Stat label="Finish good hari ini" value={summary?.finishGoodHariIni} />
-          <Stat label="Keluar hari ini" value={summary?.keluarHariIni} />
+          {STATS.map((item) => (
+            <Stat
+              key={item.key}
+              label={item.label}
+              value={summary?.[item.key]}
+              icon={item.icon}
+              tone={item.tone}
+            />
+          ))}
         </div>
       </section>
 
       <section className="panel">
-        <h2 className="panel__title">Data helm</h2>
+        <div className="panel__header">
+          <h2 className="panel__title">Data helm</h2>
+          <span className="toolbar__meta">{loading ? 'Memuat…' : `${rows.length} helm`}</span>
+        </div>
 
-        <div className="filters">
+        <div className="toolbar">
+          <div className="search-field">
+            <Search className="icon icon--sm" aria-hidden="true" />
+            <input
+              className="field__input"
+              type="search"
+              aria-label="Cari EPC"
+              placeholder="Cari EPC"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+
           <select
             className="field__input"
             aria-label="Filter status"
@@ -101,23 +167,23 @@ function HelmDataTab({ refreshKey }) {
               </option>
             ))}
           </select>
-          <input
-            className="field__input"
-            type="search"
-            aria-label="Cari EPC"
-            placeholder="Cari EPC"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+
+          {filtered ? (
+            <button type="button" className="button button--ghost button--small" onClick={resetFilters}>
+              <X className="icon icon--sm" aria-hidden="true" />
+              Reset filter
+            </button>
+          ) : null}
         </div>
 
         {error ? (
-          <p className="error" role="alert">
-            {error}
+          <p className="alert" role="alert">
+            <CircleAlert className="icon icon--sm" aria-hidden="true" />
+            <span>{error}</span>
           </p>
         ) : null}
 
-        <div className="table-wrap">
+        <div className="table-wrap table-wrap--scroll">
           <table className="table">
             <thead>
               <tr>
@@ -132,10 +198,36 @@ function HelmDataTab({ refreshKey }) {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 ? (
+              {loading && rows.length === 0 ? (
+                SKELETON_ROWS.map((row) => (
+                  <tr key={row}>
+                    {SKELETON_CELLS.map((cell) => (
+                      <td key={cell}>
+                        <span className="skeleton skeleton--cell" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              ) : rows.length === 0 ? (
                 <tr>
-                  <td className="table__empty" colSpan={8}>
-                    Belum ada data helm
+                  <td colSpan={8}>
+                    <EmptyState
+                      compact
+                      icon={Boxes}
+                      title={filtered ? 'Tidak ada hasil filter' : 'Belum ada data helm'}
+                      hint={
+                        filtered
+                          ? 'Coba ubah kata kunci EPC atau status yang dipilih.'
+                          : 'Data muncul setelah tag didaftarkan lewat mode registrasi.'
+                      }
+                      action={
+                        filtered ? (
+                          <button type="button" className="button button--ghost button--small" onClick={resetFilters}>
+                            Reset filter
+                          </button>
+                        ) : null
+                      }
+                    />
                   </td>
                 </tr>
               ) : (
@@ -145,7 +237,9 @@ function HelmDataTab({ refreshKey }) {
                     <td className="table__mono">{item.epc}</td>
                     <td>{item.warna?.nama}</td>
                     <td>{item.varian?.nama}</td>
-                    <td>{STATUS_LABELS[item.status]}</td>
+                    <td>
+                      <span className={STATUS_BADGE[item.status]}>{STATUS_LABELS[item.status]}</span>
+                    </td>
                     <td>{formatTime(item.finishGoodAt)}</td>
                     <td>{formatTime(item.keluarAt)}</td>
                     <td>
@@ -153,8 +247,9 @@ function HelmDataTab({ refreshKey }) {
                         <button
                           type="button"
                           className="button button--ghost button--small"
-                          onClick={() => handleDelete(item)}
+                          onClick={() => setPendingDelete(item)}
                         >
+                          <Trash2 className="icon icon--sm" aria-hidden="true" />
                           Hapus
                         </button>
                       ) : null}
@@ -170,7 +265,7 @@ function HelmDataTab({ refreshKey }) {
       <section className="panel">
         <h2 className="panel__title">Log pemindaian</h2>
 
-        <div className="table-wrap">
+        <div className="table-wrap table-wrap--scroll">
           <table className="table">
             <thead>
               <tr>
@@ -184,14 +279,19 @@ function HelmDataTab({ refreshKey }) {
             <tbody>
               {logs.length === 0 ? (
                 <tr>
-                  <td className="table__empty" colSpan={5}>
-                    Belum ada pemindaian
+                  <td colSpan={5}>
+                    <EmptyState
+                      compact
+                      icon={ClipboardList}
+                      title="Belum ada pemindaian"
+                      hint="Log terisi otomatis setiap tag diproses pada mode pencatatan."
+                    />
                   </td>
                 </tr>
               ) : (
                 logs.map((item) => (
                   <tr key={item.id}>
-                    <td>{formatTime(item.createdAt)}</td>
+                    <td className="table__mono">{formatTime(item.createdAt)}</td>
                     <td>{MODE_LABELS[item.mode]}</td>
                     <td className="table__mono">{item.epc}</td>
                     <td>
@@ -205,6 +305,16 @@ function HelmDataTab({ refreshKey }) {
           </table>
         </div>
       </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Hapus registrasi helm?"
+        description={pendingDelete ? `Registrasi helm ${pendingDelete.epc} akan dihapus permanen.` : ''}
+        confirmLabel="Hapus registrasi"
+        busy={deleteBusy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </>
   )
 }

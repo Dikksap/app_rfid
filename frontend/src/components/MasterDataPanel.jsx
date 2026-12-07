@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react'
+import { Check, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { createMaster, deleteMaster, fetchMaster, updateMaster } from '../lib/helm.js'
+import ConfirmDialog from './ui/ConfirmDialog.jsx'
+import EmptyState from './ui/EmptyState.jsx'
+import { useToast } from './ui/toastContext.js'
 
 // kind: 'warna' | 'varian'
 function MasterDataPanel({ kind, title, maxLength }) {
+  const { notify } = useToast()
   const [rows, setRows] = useState([])
   const [nama, setNama] = useState('')
   const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
+  const [pendingDelete, setPendingDelete] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -48,31 +54,42 @@ function MasterDataPanel({ kind, title, maxLength }) {
 
   async function handleAdd(event) {
     event.preventDefault()
+    const value = nama.trim()
 
-    if (await run(() => createMaster(kind, nama))) {
+    if (await run(() => createMaster(kind, value))) {
       setNama('')
+      notify({ message: `${title} "${value}" ditambahkan.` })
     }
   }
 
   async function handleSaveEdit(event) {
     event.preventDefault()
+    const value = editing.nama.trim()
 
-    if (await run(() => updateMaster(kind, editing.id, editing.nama))) {
+    if (await run(() => updateMaster(kind, editing.id, value))) {
       setEditing(null)
+      notify({ message: `${title} "${value}" diperbarui.` })
     }
   }
 
-  function handleDelete(item) {
-    if (window.confirm(`Hapus ${title.toLowerCase()} "${item.nama}"?`)) {
-      run(() => deleteMaster(kind, item.id))
+  async function handleConfirmDelete() {
+    const target = pendingDelete
+
+    if (await run(() => deleteMaster(kind, target.id))) {
+      notify({ message: `${title} "${target.nama}" dihapus.` })
     }
+
+    setPendingDelete(null)
   }
 
   return (
     <section className="panel">
-      <h2 className="panel__title">{title}</h2>
+      <div className="panel__header">
+        <h2 className="panel__title">{title}</h2>
+        <span className="toolbar__meta">{rows.length} data</span>
+      </div>
 
-      <form className="filters" onSubmit={handleAdd}>
+      <form className="toolbar" onSubmit={handleAdd}>
         <input
           className="field__input"
           aria-label={`Nama ${title.toLowerCase()} baru`}
@@ -84,29 +101,42 @@ function MasterDataPanel({ kind, title, maxLength }) {
           disabled={busy}
         />
         <button type="submit" className="button button--primary" disabled={busy}>
+          <Plus className="icon" aria-hidden="true" />
           Tambah
         </button>
       </form>
 
       {error ? (
-        <p className="error" role="alert">
-          {error}
+        <p className="alert" role="alert">
+          <span>{error}</span>
         </p>
       ) : null}
 
-      <div className="table-wrap">
+      <div className="table-wrap table-wrap--scroll">
         <table className="table">
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th aria-label="Aksi" />
+            </tr>
+          </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td className="table__empty">Belum ada data</td>
+                <td colSpan={2}>
+                  <EmptyState
+                    compact
+                    title={`Belum ada ${title.toLowerCase()}`}
+                    hint={`Tambahkan ${title.toLowerCase()} agar registrasi helm bisa disimpan.`}
+                  />
+                </td>
               </tr>
             ) : (
               rows.map((item) =>
                 editing?.id === item.id ? (
-                  <tr key={item.id}>
+                  <tr key={item.id} className="table__row--editing">
                     <td colSpan={2}>
-                      <form className="filters" onSubmit={handleSaveEdit}>
+                      <form className="toolbar" onSubmit={handleSaveEdit}>
                         <input
                           className="field__input"
                           aria-label={`Ubah ${title.toLowerCase()}`}
@@ -117,6 +147,7 @@ function MasterDataPanel({ kind, title, maxLength }) {
                           disabled={busy}
                         />
                         <button type="submit" className="button button--primary button--small" disabled={busy}>
+                          {busy ? <Loader2 className="icon icon--sm spinner" aria-hidden="true" /> : <Check className="icon icon--sm" aria-hidden="true" />}
                           Simpan
                         </button>
                         <button
@@ -125,6 +156,7 @@ function MasterDataPanel({ kind, title, maxLength }) {
                           onClick={() => setEditing(null)}
                           disabled={busy}
                         >
+                          <X className="icon icon--sm" aria-hidden="true" />
                           Batal
                         </button>
                       </form>
@@ -133,23 +165,27 @@ function MasterDataPanel({ kind, title, maxLength }) {
                 ) : (
                   <tr key={item.id}>
                     <td>{item.nama}</td>
-                    <td className="table__actions">
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() => setEditing({ id: item.id, nama: item.nama })}
-                        disabled={busy}
-                      >
-                        Ubah
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--danger button--small"
-                        onClick={() => handleDelete(item)}
-                        disabled={busy}
-                      >
-                        Hapus
-                      </button>
+                    <td>
+                      <div className="table__actions">
+                        <button
+                          type="button"
+                          className="button button--ghost button--small"
+                          onClick={() => setEditing({ id: item.id, nama: item.nama })}
+                          disabled={busy}
+                        >
+                          <Pencil className="icon icon--sm" aria-hidden="true" />
+                          Ubah
+                        </button>
+                        <button
+                          type="button"
+                          className="button button--danger button--small"
+                          onClick={() => setPendingDelete(item)}
+                          disabled={busy}
+                        >
+                          <Trash2 className="icon icon--sm" aria-hidden="true" />
+                          Hapus
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ),
@@ -158,6 +194,16 @@ function MasterDataPanel({ kind, title, maxLength }) {
           </tbody>
         </table>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={`Hapus ${title.toLowerCase()}?`}
+        description={pendingDelete ? `"${pendingDelete.nama}" akan dihapus permanen.` : ''}
+        confirmLabel="Hapus"
+        busy={busy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </section>
   )
 }

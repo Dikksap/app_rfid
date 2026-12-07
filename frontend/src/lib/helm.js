@@ -12,6 +12,12 @@ export const STATUS_LABELS = {
   keluar: 'Keluar',
 }
 
+export const STATUS_BADGE = {
+  terdaftar: 'badge',
+  finish_good: 'badge badge--ok',
+  keluar: 'badge badge--online',
+}
+
 export const RESULT_BADGE = {
   diterima: 'badge badge--ok',
   diabaikan: 'badge',

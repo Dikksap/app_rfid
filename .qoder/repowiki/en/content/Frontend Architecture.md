@@ -7,6 +7,8 @@
 - [LoginPage.jsx](file://frontend/src/pages/LoginPage.jsx)
 - [RegisterPage.jsx](file://frontend/src/pages/RegisterPage.jsx)
 - [DashboardPage.jsx](file://frontend/src/pages/DashboardPage.jsx)
+- [OverviewTab.jsx](file://frontend/src/components/OverviewTab.jsx)
+- [TrendChart.jsx](file://frontend/src/components/TrendChart.jsx)
 - [HelmDataTab.jsx](file://frontend/src/components/HelmDataTab.jsx)
 - [HelmRegisterForm.jsx](file://frontend/src/components/HelmRegisterForm.jsx)
 - [MasterDataPanel.jsx](file://frontend/src/components/MasterDataPanel.jsx)
@@ -25,13 +27,12 @@
 
 ## Update Summary
 **Changes Made**
-- Complete architectural overhaul from localStorage-based scan system to MQTT-driven real-time RFID monitoring
-- Removed ScanBarangPanel.jsx and RegistrasiBarangPanel.jsx components
-- Added new RFID-focused components: HelmDataTab, HelmRegisterForm, MasterDataPanel, MonitorStats, DevicePanels, RecordModePanel
-- Implemented JWT authentication system with secure token management
-- Integrated EventSource for real-time MQTT data streaming
-- Enhanced dashboard with production tracking and master data management
-- Updated API integration patterns with proper error handling and loading states
+- Added new OverviewTab component with comprehensive KPI display, trend charts, and real-time monitoring
+- Implemented TrendChart component with interactive SVG-based bar charts and responsive tooltips
+- Redesigned DashboardPage with complete app shell pattern including sidebar navigation and topbar
+- Enhanced design system with extensive CSS custom properties for consistent theming
+- Updated dashboard layout with modern grid-based responsive design patterns
+- Integrated comprehensive status indicators and real-time connection feedback
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -50,7 +51,7 @@
 14. [Conclusion](#conclusion)
 
 ## Introduction
-This document describes the complete React frontend built with Vite, featuring a sophisticated multi-page application architecture with JWT authentication, real-time RFID monitoring, and production tracking capabilities. The application includes login/register pages, a comprehensive dashboard with tabbed navigation for scanning, data management, and master data operations, real-time MQTT connectivity feedback, and robust state management patterns. It maintains enhanced Docker support and development environment setup while providing a full-featured industrial user experience.
+This document describes the complete React frontend built with Vite, featuring a sophisticated multi-page application architecture with JWT authentication, real-time RFID monitoring, and production tracking capabilities. The application includes login/register pages, a comprehensive dashboard with tabbed navigation for scanning, data management, and master data operations, real-time MQTT connectivity feedback, and robust state management patterns. It maintains enhanced Docker support and development environment setup while providing a full-featured industrial user experience with modern design principles and responsive layouts.
 
 ## Project Structure
 The frontend is now a comprehensive React application organized into logical modules with clear separation of concerns:
@@ -59,7 +60,7 @@ The frontend is now a comprehensive React application organized into logical mod
 - Pages directory contains main application screens (Login, Register, Dashboard)
 - Components directory houses specialized panel components for RFID operations
 - Lib directory provides utility functions for API calls, session management, and data formatting
-- CSS files maintain responsive design with modern styling approaches
+- CSS files maintain responsive design with modern styling approaches and comprehensive design system
 
 ```mermaid
 graph TB
@@ -68,25 +69,26 @@ B --> C["frontend/src/App.jsx"]
 C --> D["Route: / -> LoginPage"]
 C --> E["Route: /helper -> RegisterPage"]
 C --> F["Route: /dashboard -> DashboardPage"]
-F --> G["RecordModePanel"]
-F --> H["HelmRegisterForm"]
-F --> I["DevicePanels"]
-I --> J["MonitorStats"]
-I --> K["MonitorTables"]
-F --> L["HelmDataTab"]
-F --> M["MasterDataPanel"]
-G --> N["MQTT Events"]
-J --> N
-N --> O["EventSource Stream"]
-O --> P["Backend API"]
+F --> G["Sidebar Navigation"]
+F --> H["Topbar Status"]
+F --> I["OverviewTab"]
+F --> J["RecordModePanel"]
+F --> K["HelmRegisterForm"]
+F --> L["DevicePanels"]
+F --> M["HelmDataTab"]
+F --> N["MasterDataPanel"]
+I --> O["TrendChart"]
+G --> P["Navigation Items"]
+H --> Q["Status Indicators"]
+O --> R["SVG Chart"]
 ```
 
 **Diagram sources**
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
 - [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
-- [DashboardPage.jsx:1-205](file://frontend/src/pages/DashboardPage.jsx#L1-L205)
-- [DevicePanels.jsx:1-55](file://frontend/src/components/DevicePanels.jsx#L1-L55)
-- [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
+- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
+- [OverviewTab.jsx:1-258](file://frontend/src/components/OverviewTab.jsx#L1-L258)
+- [TrendChart.jsx:1-218](file://frontend/src/components/TrendChart.jsx#L1-L218)
 
 **Section sources**
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
@@ -106,16 +108,22 @@ The application consists of several key components working together with real-ti
 - **RegisterPage**: Manages new user registration with password confirmation and validation
 
 ### Dashboard System
-- **DashboardPage**: Main application hub with tabbed navigation and real-time MQTT connectivity
+- **DashboardPage**: Main application hub with app shell pattern, sidebar navigation, and real-time MQTT connectivity
+- **OverviewTab**: Comprehensive dashboard overview with KPI cards, trend charts, and live status monitoring
+- **TrendChart**: Interactive SVG-based bar chart with hover tooltips and responsive design
 - **RecordModePanel**: Production mode selection with real-time scan results display
 - **HelmRegisterForm**: Helmet registration form with master data integration
 - **DevicePanels**: Real-time device status monitoring and control interface
 - **HelmDataTab**: Comprehensive helmet data management with filtering and search
 - **MasterDataPanel**: CRUD operations for color and variant master data
 
+**Updated** Added new OverviewTab and TrendChart components that provide comprehensive dashboard functionality with KPI metrics, trend visualization, and real-time monitoring capabilities.
+
 **Section sources**
 - [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
-- [DashboardPage.jsx:1-205](file://frontend/src/pages/DashboardPage.jsx#L1-L205)
+- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
+- [OverviewTab.jsx:1-258](file://frontend/src/components/OverviewTab.jsx#L1-L258)
+- [TrendChart.jsx:1-218](file://frontend/src/components/TrendChart.jsx#L1-L218)
 - [RecordModePanel.jsx:1-72](file://frontend/src/components/RecordModePanel.jsx#L1-L72)
 - [HelmRegisterForm.jsx:1-124](file://frontend/src/components/HelmRegisterForm.jsx#L1-L124)
 - [DevicePanels.jsx:1-55](file://frontend/src/components/DevicePanels.jsx#L1-L55)
@@ -130,7 +138,7 @@ sequenceDiagram
 participant Browser as "Browser"
 participant Router as "react-router-dom"
 participant App as "App.jsx"
-participant Page as "Page Components"
+participant Page as "DashboardPage"
 participant Session as "Session Manager"
 participant MQTT as "EventSource Stream"
 participant API as "Backend API"
@@ -149,7 +157,7 @@ Page-->>Browser : Render updated UI with real-time data
 **Diagram sources**
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
 - [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
-- [DashboardPage.jsx:63-102](file://frontend/src/pages/DashboardPage.jsx#L63-L102)
+- [DashboardPage.jsx:92-144](file://frontend/src/pages/DashboardPage.jsx#L92-L144)
 - [rfid.js:22-38](file://frontend/src/lib/rfid.js#L22-L38)
 
 The architecture emphasizes:
@@ -158,7 +166,7 @@ The architecture emphasizes:
 - JWT authentication with secure token management
 - Separation of concerns between pages and components
 - Robust error handling and loading states
-- Responsive design patterns
+- Responsive design patterns with mobile-first approach
 
 ## Detailed Component Analysis
 
@@ -201,18 +209,59 @@ Form validation:
 
 ### Dashboard Component
 Responsibilities:
-- Tabbed navigation between scan, data, and master features
+- App shell pattern with sidebar navigation and topbar
+- Tabbed navigation between overview, scan, data, and master features
 - Real-time MQTT event handling and snapshot management
 - User session management and logout functionality
 - Protected route access control with JWT validation
 
 Tab system:
+- Ringkasan (Overview) - KPI production metrics and daily trends
 - Pemindaian (Scanning) - RFID scanning and recording modes
 - Data helm (Helmet data) - Production tracking and management
 - Master data - Color and variant configuration
 
+**Updated** Completely redesigned with app shell pattern including responsive sidebar navigation, topbar with status indicators, and improved user experience.
+
 **Section sources**
-- [DashboardPage.jsx:1-205](file://frontend/src/pages/DashboardPage.jsx#L1-L205)
+- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
+
+### Overview Tab Component
+Responsibilities:
+- KPI metrics display with production statistics
+- Daily trend visualization with interactive charts
+- Live status monitoring with real-time updates
+- Recent activity feed with scan logs
+
+Features:
+- Five key performance indicators (KPIs) with icons and hints
+- Interactive 7-day and 30-day trend charts
+- Real-time device status and connection indicators
+- Last scan information with helmet details
+- Recent activity table with filtering options
+
+**New** Added comprehensive overview functionality that provides production insights through visual metrics and trend analysis.
+
+**Section sources**
+- [OverviewTab.jsx:1-258](file://frontend/src/components/OverviewTab.jsx#L1-L258)
+
+### Trend Chart Component
+Responsibilities:
+- Interactive SVG-based bar chart visualization
+- Hover tooltips with detailed data information
+- Responsive design with dynamic sizing
+- Legend with total calculations
+
+Features:
+- Custom SVG path rendering for rounded bars
+- Automatic axis scaling and tick generation
+- Mouse interaction for data exploration
+- Accessible data table for screen readers
+
+**New** Implemented custom chart component that provides production trend visualization without external chart libraries.
+
+**Section sources**
+- [TrendChart.jsx:1-218](file://frontend/src/components/TrendChart.jsx#L1-L218)
 
 ### Recording Mode Panel
 Responsibilities:
@@ -339,11 +388,11 @@ Valid --> |No| Redirect["Redirect to /"]
 **Diagram sources**
 - [LoginPage.jsx](file://frontend/src/pages/LoginPage.jsx)
 - [session.js:1-20](file://frontend/src/lib/session.js#L1-L20)
-- [DashboardPage.jsx:57-106](file://frontend/src/pages/DashboardPage.jsx#L57-L106)
+- [DashboardPage.jsx:92-144](file://frontend/src/pages/DashboardPage.jsx#L92-L144)
 
 **Section sources**
 - [session.js:1-20](file://frontend/src/lib/session.js#L1-L20)
-- [DashboardPage.jsx:57-106](file://frontend/src/pages/DashboardPage.jsx#L57-L106)
+- [DashboardPage.jsx:92-144](file://frontend/src/pages/DashboardPage.jsx#L92-L144)
 
 ## Real-time Data Management
 The application uses EventSource for real-time MQTT data streaming:
@@ -376,11 +425,11 @@ Note over Dashboard : UI updates automatically
 
 **Diagram sources**
 - [rfid.js:22-38](file://frontend/src/lib/rfid.js#L22-L38)
-- [DashboardPage.jsx:88-96](file://frontend/src/pages/DashboardPage.jsx#L88-L96)
+- [DashboardPage.jsx:130-138](file://frontend/src/pages/DashboardPage.jsx#L130-L138)
 
 **Section sources**
 - [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
-- [DashboardPage.jsx:63-102](file://frontend/src/pages/DashboardPage.jsx#L63-L102)
+- [DashboardPage.jsx:130-138](file://frontend/src/pages/DashboardPage.jsx#L130-L138)
 
 ## API Integration
 The application uses centralized API utilities for consistent request handling:
@@ -392,7 +441,7 @@ The application uses centralized API utilities for consistent request handling:
 ### API Endpoints
 - **Authentication**: `/api/auth/login`, `/api/auth/register`
 - **RFID Operations**: `/api/rfid/data`, `/api/rfid/control`, `/api/rfid/mode`, `/api/rfid/reset`
-- **Helmet Management**: `/helm`, `/helm/summary`, `/helm/{id}`
+- **Helmet Management**: `/helm`, `/helm/summary`, `/helm/trend`, `/helm/{id}`
 - **Scan Logs**: `/scan-log`
 - **Master Data**: `/{kind}`, `/{kind}/{id}`
 
@@ -402,27 +451,32 @@ The application uses centralized API utilities for consistent request handling:
 - Network error recovery
 - Validation error feedback
 
+**Updated** Added new endpoints for summary statistics (`/helm/summary`) and trend data (`/helm/trend`) to support the new OverviewTab component.
+
 **Section sources**
 - [api.js](file://frontend/src/lib/api.js)
-- [helm.js:1-66](file://frontend/src/lib/helm.js#L1-L66)
+- [helm.js:1-110](file://frontend/src/lib/helm.js#L1-L110)
 - [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
 
 ## Styling Approach
-The application uses a comprehensive CSS approach with modern techniques:
+The application uses a comprehensive CSS approach with modern techniques and extensive design system:
 
 ### Global Styles (index.css)
-- CSS custom properties for consistent theming
-- Font optimization and text rendering settings
-- Box-sizing reset and body baseline styles
-- Mobile-first responsive design foundation
+- **CSS Custom Properties**: Complete design token system with colors, spacing, typography, and motion
+- **Color System**: Semantic color tokens for primary, secondary, surface, and status colors
+- **Typography**: Font families and sizes with consistent hierarchy
+- **Spacing Scale**: Systematic spacing units from xs to section
+- **Motion Design**: Consistent timing functions and transitions
+- **Z-index Scale**: Layered positioning system for overlays and modals
 
 ### Component Styles (App.css)
-- **Layout System**: Grid and Flexbox for responsive layouts
+- **App Shell Pattern**: Grid-based layout with sticky sidebar and topbar
+- **Layout System**: Flexbox and Grid for responsive layouts
 - **Typography**: Fluid typography using clamp() for scalable fonts
-- **Color System**: Consistent color palette with semantic naming
 - **Component Patterns**: Reusable button, form, card, badge, and panel components
-- **Responsive Design**: Media queries for mobile adaptation
+- **Responsive Design**: Media queries for mobile adaptation with drawer navigation
 - **Accessibility**: Focus states, reduced motion support, and semantic HTML
+- **Design Tokens**: Consistent usage of CSS custom properties throughout
 
 ### Design Principles
 - **Mobile-First**: Base styles designed for small screens
@@ -430,10 +484,13 @@ The application uses a comprehensive CSS approach with modern techniques:
 - **Consistent Spacing**: Systematic spacing scale throughout
 - **Visual Hierarchy**: Clear distinction between primary and secondary elements
 - **Interactive Feedback**: Hover states, focus indicators, and loading states
+- **Theme Support**: Light theme with comprehensive color palette
+
+**Updated** Completely redesigned styling system with comprehensive CSS custom properties, app shell pattern, and responsive design principles.
 
 **Section sources**
-- [index.css](file://frontend/src/index.css)
-- [App.css](file://frontend/src/App.css)
+- [index.css:1-97](file://frontend/src/index.css#L1-L97)
+- [App.css:1-1869](file://frontend/src/App.css#L1-L1869)
 
 ## Vite Configuration
 The Vite configuration maintains enhanced Docker support while supporting the new multi-page architecture:
@@ -558,11 +615,13 @@ Common issues and resolutions for the enhanced application:
 - **Touch interaction problems**: Ensure proper touch event handling
 - **Font scaling issues**: Verify fluid typography calculations
 
+**Updated** Added troubleshooting guidance for new app shell pattern and responsive design issues.
+
 **Section sources**
 - [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
-- [DashboardPage.jsx:1-205](file://frontend/src/pages/DashboardPage.jsx#L1-L205)
+- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
 - [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
 - [vite.config.js](file://frontend/vite.config.js)
 
 ## Conclusion
-The frontend has been completely transformed from a simple hello-world interface into a sophisticated industrial-grade React application. The new architecture provides comprehensive RFID monitoring capabilities with real-time MQTT connectivity, JWT authentication, production tracking, and master data management. The application maintains excellent developer experience through Vite's hot reloading and Docker support while delivering a polished user interface with responsive design and accessibility features. The modular component structure, robust real-time data handling, and efficient API integration create a solid foundation for future enhancements and scalability in industrial environments.
+The frontend has been completely transformed from a simple hello-world interface into a sophisticated industrial-grade React application. The new architecture provides comprehensive RFID monitoring capabilities with real-time MQTT connectivity, JWT authentication, production tracking, and master data management. The addition of the OverviewTab and TrendChart components delivers powerful production insights through visual metrics and trend analysis. The redesigned dashboard with app shell pattern provides an intuitive user interface with responsive sidebar navigation and comprehensive status indicators. The application maintains excellent developer experience through Vite's hot reloading and Docker support while delivering a polished user interface with responsive design, accessibility features, and a comprehensive design system built on CSS custom properties. The modular component structure, robust real-time data handling, and efficient API integration create a solid foundation for future enhancements and scalability in industrial environments.

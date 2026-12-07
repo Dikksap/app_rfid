@@ -1,8 +1,10 @@
-function Stat({ label, value }) {
+import { Play, RotateCcw, Square, Zap } from 'lucide-react'
+
+function Stat({ label, value, mono = false }) {
   return (
     <div className="stat">
       <span className="stat__label">{label}</span>
-      <span className="stat__value">{value}</span>
+      <span className={`stat__value${mono ? ' stat__value--mono' : ''}`}>{value}</span>
     </div>
   )
 }
@@ -42,7 +44,7 @@ function MonitorStats({ snapshot, busy, onControl, onReset }) {
         <Stat label="Total RFID read" value={snapshot.totalReads} />
         <Stat label="Tag unik" value={snapshot.uniqueTagCount} />
         <Stat label="EPC duplikat" value={snapshot.duplicateReads} />
-        <Stat label="IP ESP32" value={snapshot.ip || '-'} />
+        <Stat label="IP ESP32" value={snapshot.ip || '-'} mono />
       </div>
 
       <div className="monitor-actions">
@@ -52,25 +54,19 @@ function MonitorStats({ snapshot, busy, onControl, onReset }) {
           onClick={() => onControl('single')}
           disabled={busy || snapshot.scanMode === 'multi'}
         >
+          <Zap className="icon" aria-hidden="true" />
           Single scan
         </button>
-        <button
-          type="button"
-          className="button button--primary"
-          onClick={() => onControl('multi')}
-          disabled={busy}
-        >
+        <button type="button" className="button button--primary" onClick={() => onControl('multi')} disabled={busy}>
+          <Play className="icon" aria-hidden="true" />
           Mulai multi scan
         </button>
-        <button
-          type="button"
-          className="button button--danger"
-          onClick={() => onControl('idle')}
-          disabled={busy}
-        >
+        <button type="button" className="button button--danger" onClick={() => onControl('idle')} disabled={busy}>
+          <Square className="icon" aria-hidden="true" />
           Stop
         </button>
         <button type="button" className="button button--ghost" onClick={onReset} disabled={busy}>
+          <RotateCcw className="icon" aria-hidden="true" />
           Reset statistik
         </button>
       </div>

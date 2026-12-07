@@ -1,4 +1,6 @@
+import { Radio } from 'lucide-react'
 import { formatTime } from '../lib/helm.js'
+import EmptyState from './ui/EmptyState.jsx'
 import MonitorStats from './MonitorStats.jsx'
 import MonitorTables from './MonitorTables.jsx'
 
@@ -21,29 +23,50 @@ function DevicePanels({ snapshot, busy, onControl, onReset }) {
 
       <section className="panel">
         <h2 className="panel__title">RFID terakhir dibaca</h2>
-        <p className="epc">{snapshot.rfid || 'Belum ada tag RFID'}</p>
 
-        <dl className="info-list">
-          <InfoRow label="RSSI" value={snapshot.rssi} />
-          <InfoRow label="PC" value={snapshot.pc} />
-          <InfoRow label="Waktu" value={formatTime(snapshot.rfidLastSeen)} />
-        </dl>
+        {snapshot.rfid ? (
+          <>
+            <p className="epc">{snapshot.rfid}</p>
+
+            <dl className="info-list">
+              <InfoRow label="RSSI" value={snapshot.rssi} />
+              <InfoRow label="PC" value={snapshot.pc} />
+              <InfoRow label="Waktu" value={formatTime(snapshot.rfidLastSeen)} />
+            </dl>
+          </>
+        ) : (
+          <EmptyState
+            compact
+            icon={Radio}
+            title="Belum ada tag terbaca"
+            hint="Data muncul setelah gerbang UHF mengirim telemetri ke broker."
+          />
+        )}
       </section>
 
       <section className="panel">
-        <h2 className="panel__title">Informasi ESP32</h2>
+        <h2 className="panel__title">Informasi perangkat</h2>
 
         <dl className="info-list">
           <InfoRow label="Device" value={snapshot.device} />
-          <InfoRow label="Device ID" value={snapshot.deviceId} />
-          <InfoRow
-            label="Broker MQTT"
-            value={snapshot.brokerConnected ? `Connected (${snapshot.brokerPort})` : 'Disconnected'}
-          />
-          <InfoRow label="Counter" value={snapshot.counter} />
-          <InfoRow label="Status WiFi" value={snapshot.online ? 'Connected' : 'Disconnected'} />
           <InfoRow label="Terakhir terhubung" value={formatTime(snapshot.lastSeen)} />
         </dl>
+
+        <details className="disclosure">
+          <summary>Detail teknis ESP32</summary>
+
+          <div className="disclosure__body">
+            <dl className="info-list">
+              <InfoRow label="Device ID" value={snapshot.deviceId} />
+              <InfoRow
+                label="Broker MQTT"
+                value={snapshot.brokerConnected ? `Terhubung (${snapshot.brokerPort})` : 'Terputus'}
+              />
+              <InfoRow label="Counter" value={snapshot.counter} />
+              <InfoRow label="Status WiFi" value={snapshot.online ? 'Terhubung' : 'Terputus'} />
+            </dl>
+          </div>
+        </details>
       </section>
 
       <MonitorTables tags={snapshot.tags} activities={snapshot.activities} />

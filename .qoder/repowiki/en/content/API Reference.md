@@ -22,6 +22,8 @@
 - [MasterDataPanel.jsx](file://frontend/src/components/MasterDataPanel.jsx)
 - [HelmDataTab.jsx](file://frontend/src/components/HelmDataTab.jsx)
 - [DevicePanels.jsx](file://frontend/src/components/DevicePanels.jsx)
+- [OverviewTab.jsx](file://frontend/src/components/OverviewTab.jsx)
+- [TrendChart.jsx](file://frontend/src/components/TrendChart.jsx)
 </cite>
 
 ## Update Summary
@@ -33,6 +35,9 @@
 - Enhanced JWT authentication middleware with SSE token support
 - Updated client-side integration examples for all new endpoints
 - Added real-time data streaming documentation with EventSource implementation
+- **Updated**: Enhanced helmet summary endpoint documentation with detailed response schema and usage examples
+- **Added**: New trend visualization endpoint documentation for daily production trends
+- **Updated**: Frontend integration examples showing how dashboard components consume the new endpoints
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -64,7 +69,7 @@ The project is a full-stack application with:
 - [app.js:1-62](file://backend/app.js#L1-L62)
 - [auth.js:1-31](file://backend/routes/auth.js#L1-L31)
 - [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
-- [helm.js:1-186](file://backend/routes/helm.js#L1-L186)
+- [helm.js:1-254](file://backend/routes/helm.js#L1-L254)
 
 ## Project Structure
 At a high level:
@@ -79,13 +84,14 @@ subgraph "Frontend"
 FE["React App<br/>Vite Dev Server"]
 AUTH["Auth State<br/>localStorage"]
 SSE["EventSource<br/>Real-time Stream"]
+DASHBOARD["Dashboard Components<br/>Overview & Trend Charts"]
 end
 subgraph "Backend"
 BE["Express Server<br/>Node.js"]
 AUTH_ROUTES["/api/auth/*<br/>JWT Authentication"]
 USER_ROUTES["/api/users/*<br/>CRUD Operations"]
 RFID_ROUTES["/api/rfid/*<br/>RFID Operations + SSE"]
-HELM_ROUTES["/api/helm/*<br/>Helmet Management"]
+HELM_ROUTES["/api/helm/*<br/>Helmet Management + Summary + Trend"]
 MASTER_ROUTES["/api/warna,/api/varian<br/>Master Data CRUD"]
 LOG_ROUTES["/api/scan-log/*<br/>Audit Logs"]
 DB["MariaDB<br/>Sequelize ORM"]
@@ -94,6 +100,7 @@ end
 FE --> AUTH
 FE --> BE
 FE --> SSE
+FE --> DASHBOARD
 BE --> AUTH_ROUTES
 BE --> USER_ROUTES
 BE --> RFID_ROUTES
@@ -107,7 +114,8 @@ BE --> MQTT
 **Diagram sources**
 - [app.js:35-41](file://backend/app.js#L35-L41)
 - [rfid.js:16-117](file://backend/routes/rfid.js#L16-L117)
-- [helm.js:11-186](file://backend/routes/helm.js#L11-L186)
+- [helm.js:11-254](file://backend/routes/helm.js#L11-L254)
+- [OverviewTab.jsx:1-258](file://frontend/src/components/OverviewTab.jsx#L1-L258)
 
 **Section sources**
 - [app.js:1-62](file://backend/app.js#L1-L62)
@@ -116,23 +124,26 @@ BE --> MQTT
 - **Authentication System**: JWT-based authentication with secure password hashing and SSE token support
 - **RFID Operations**: Real-time RFID tag reading with control commands and status monitoring
 - **Helmet Management**: Complete CRUD operations for helmet registration with EPC tracking
+- **Summary Analytics**: Production statistics and KPI calculations for dashboard visualization
+- **Trend Visualization**: Daily production trend data with timezone-aware date grouping
 - **Master Data Management**: Generic CRUD router for colors and variants with validation
 - **Audit Logging**: Scan history tracking with filtering and pagination
 - **Real-time Streaming**: Server-Sent Events for live dashboard updates
 - **Health Monitoring**: Application and database health check endpoints
 
 Key responsibilities:
-- Backend: Secure authentication, RFID operations, helmet management, master data CRUD, audit logging, SSE streaming
-- Frontend: Authentication flows, session management, real-time monitoring, form validation, EventSource handling
+- Backend: Secure authentication, RFID operations, helmet management, summary analytics, trend visualization, master data CRUD, audit logging, SSE streaming
+- Frontend: Authentication flows, session management, real-time monitoring, form validation, EventSource handling, dashboard components with trend charts
 
 **Section sources**
 - [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
 - [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
-- [helm.js:1-186](file://backend/routes/helm.js#L1-L186)
+- [helm.js:1-254](file://backend/routes/helm.js#L1-L254)
 - [master.js:1-113](file://backend/routes/master.js#L1-L113)
+- [OverviewTab.jsx:1-258](file://frontend/src/components/OverviewTab.jsx#L1-L258)
 
 ## Architecture Overview
-The runtime flow uses JWT tokens for stateless authentication with SSE for real-time data streaming. The frontend stores tokens in localStorage and includes them in subsequent requests, while SSE connections provide live updates without polling.
+The runtime flow uses JWT tokens for stateless authentication with SSE for real-time data streaming. The frontend stores tokens in localStorage and includes them in subsequent requests, while SSE connections provide live updates without polling. Dashboard components now consume summary and trend endpoints for production analytics.
 
 ```mermaid
 sequenceDiagram
@@ -157,6 +168,15 @@ Backend->>Backend : Generate JWT token
 Backend-->>Frontend : 200 OK {token, user}
 Frontend->>Frontend : Store token in localStorage
 Frontend-->>Browser : Redirect to dashboard
+Note over Browser,Backend : Dashboard Data Loading
+Frontend->>Backend : GET /api/helm/summary?sejak=...
+Backend->>Database : Count by status + today's metrics
+Database-->>Backend : Aggregated statistics
+Backend-->>Frontend : 200 OK {summary data}
+Frontend->>Backend : GET /api/helm/trend?hari=7&offset=...
+Backend->>Database : Group counts by date with timezone offset
+Database-->>Backend : Daily trend data
+Backend-->>Frontend : 200 OK {trend items}
 Note over Browser,Backend : SSE Connection
 Frontend->>Backend : GET /api/rfid/events?token=...
 Backend->>Backend : Add to SSE clients
@@ -170,6 +190,7 @@ Backend-->>Frontend : Push snapshot via SSE
 **Diagram sources**
 - [LoginPage.jsx:23-42](file://frontend/src/pages/LoginPage.jsx#L23-L42)
 - [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
+- [helm.js:77-173](file://backend/routes/helm.js#L77-L173)
 - [rfid.js:21-47](file://backend/routes/rfid.js#L21-L47)
 - [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
 
@@ -627,7 +648,7 @@ Expected response:
 - [helm.js:54-75](file://backend/routes/helm.js#L54-L75)
 
 ### GET /api/helm/summary
-Purpose: Get production summary statistics filtered by date range.
+Purpose: Get production summary statistics filtered by date range for dashboard KPI display.
 
 - Method: GET
 - URL pattern: /api/helm/summary
@@ -639,12 +660,12 @@ Purpose: Get production summary statistics filtered by date range.
   - Success response (200):
     - status: string — "ok"
     - data: object
-      - total: number — total helmets
-      - terdaftar: number — registered count
-      - finish_good: number — finished good count
-      - keluar: number — exited count
-      - finishGoodHariIni: number — finished good today
-      - keluarHariIni: number — exited today
+      - total: number — total helmets across all statuses
+      - terdaftar: number — registered count (pending QC)
+      - finish_good: number — finished good count (ready for loading)
+      - keluar: number — exited count (shipped out)
+      - finishGoodHariIni: number — finished good count today
+      - keluarHariIni: number — exited count today
   - Error responses:
     - 401 Unauthorized: Missing or invalid JWT token
     - 503 Service Unavailable: Database errors
@@ -669,8 +690,77 @@ Expected response:
 }
 ```
 
+Usage in dashboard:
+- Used by OverviewTab component to display KPI cards
+- Provides real-time production metrics for dashboard visualization
+- Supports timezone-aware date filtering for accurate daily counts
+
 **Section sources**
 - [helm.js:77-105](file://backend/routes/helm.js#L77-L105)
+- [OverviewTab.jsx:72-88](file://frontend/src/components/OverviewTab.jsx#L72-L88)
+
+### GET /api/helm/trend
+Purpose: Get daily production trend data for chart visualization with timezone-aware date grouping.
+
+- Method: GET
+- URL pattern: /api/helm/trend
+- Authentication: Required (Bearer token)
+- Query parameters:
+  - hari: number — number of days to show (1-90, default 7)
+  - offset: number — timezone offset in minutes (-840 to 840, default 0)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object
+      - hari: number — number of days requested
+      - items: array — daily trend data
+        - tanggal: string — date in ISO format (YYYY-MM-DD)
+        - finishGood: number — finish good count for that day
+        - keluar: number — exited count for that day
+  - Error responses:
+    - 400 Bad Request: Invalid hari or offset parameters
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_TOKEN" \
+    "http://localhost:3000/api/helm/trend?hari=7&offset=-420"
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {
+    "hari": 7,
+    "items": [
+      {
+        "tanggal": "2024-01-09",
+        "finishGood": 5,
+        "keluar": 3
+      },
+      {
+        "tanggal": "2024-01-10",
+        "finishGood": 8,
+        "keluar": 6
+      }
+    ]
+  }
+}
+```
+
+Features:
+- Timezone-aware date grouping using client timezone offset
+- Automatic date range calculation from local midnight
+- Support for up to 90 days of historical data
+- Optimized SQL queries with DATE_ADD for timezone adjustment
+- Empty day handling with zero values for missing dates
+
+**Section sources**
+- [helm.js:107-173](file://backend/routes/helm.js#L107-L173)
+- [helm.js:76-80](file://frontend/src/lib/helm.js#L76-L80)
+- [OverviewTab.jsx:90-100](file://frontend/src/components/OverviewTab.jsx#L90-L100)
 
 ### POST /api/helm
 Purpose: Register a new helmet with EPC and master data references.
@@ -717,7 +807,7 @@ Expected response:
 ```
 
 **Section sources**
-- [helm.js:107-129](file://backend/routes/helm.js#L107-L129)
+- [helm.js:175-197](file://backend/routes/helm.js#L175-L197)
 
 ### PATCH /api/helm/:id
 Purpose: Update helmet registration details (color and variant only).
@@ -765,7 +855,7 @@ Expected response:
 ```
 
 **Section sources**
-- [helm.js:131-157](file://backend/routes/helm.js#L131-L157)
+- [helm.js:199-225](file://backend/routes/helm.js#L199-L225)
 
 ### DELETE /api/helm/:id
 Purpose: Delete helmet registration (only if status is 'terdaftar').
@@ -804,7 +894,7 @@ Expected response:
 ```
 
 **Section sources**
-- [helm.js:159-183](file://backend/routes/helm.js#L159-L183)
+- [helm.js:227-251](file://backend/routes/helm.js#L227-L251)
 
 ## Master Data Management Endports
 
@@ -1314,12 +1404,41 @@ ResponseOK --> |Yes| SaveToken["Save token to localStorage"]
 ResponseOK --> |No| ShowError["Display error message"]
 SaveToken --> NavigateDashboard
 NavigateDashboard --> ConnectSSE["Connect to /api/rfid/events?token=..."]
+NavigateDashboard --> LoadDashboard["Load Summary & Trend Data"]
+LoadDashboard --> FetchSummary["GET /api/helm/summary"]
+LoadDashboard --> FetchTrend["GET /api/helm/trend"]
+FetchSummary --> DisplayKPI["Display KPI Cards"]
+FetchTrend --> RenderChart["Render Trend Chart"]
 ConnectSSE --> HandleEvents["Handle real-time events"]
 ```
 
 **Diagram sources**
 - [LoginPage.jsx:14-42](file://frontend/src/pages/LoginPage.jsx#L14-L42)
-- [DashboardPage.jsx:1-204](file://frontend/src/pages/DashboardPage.jsx#L1-L204)
+- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
+- [OverviewTab.jsx:72-100](file://frontend/src/components/OverviewTab.jsx#L72-L100)
+
+### Dashboard Data Loading
+The dashboard components now fetch summary statistics and trend data for comprehensive production analytics.
+
+```mermaid
+flowchart TD
+Dashboard["Dashboard Page"] --> OverviewTab["Overview Tab Component"]
+OverviewTab --> FetchSummary["fetchSummary()"]
+OverviewTab --> FetchTrend["fetchTrend(hari)"]
+FetchSummary --> APISummary["GET /api/helm/summary?sejak=..."]
+FetchTrend --> APITrend["GET /api/helm/trend?hari=&offset=..."]
+APISummary --> KPIDisplay["KPI Cards Display"]
+APITrend --> TrendChart["Trend Chart Rendering"]
+KPIDisplay --> Stats["Total, Terdaftar, Finish Good, Keluar"]
+Stats --> TodayStats["Today's Finish Good & Keluar"]
+TrendChart --> BarChart["Daily Production Bars"]
+BarChart --> Interactive["Hover Tooltips & Legend"]
+```
+
+**Diagram sources**
+- [OverviewTab.jsx:65-100](file://frontend/src/components/OverviewTab.jsx#L65-L100)
+- [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
+- [TrendChart.jsx:74-218](file://frontend/src/components/TrendChart.jsx#L74-L218)
 
 ### Registration Flow
 User registration with form validation and API integration.
@@ -1350,6 +1469,8 @@ Key features:
 - Error handling and user feedback
 - EventSource connection management with automatic reconnection
 - SSE token passing via query parameter
+- **Enhanced**: Dashboard data fetching with summary and trend endpoints
+- **Enhanced**: Timezone-aware trend data processing for accurate daily charts
 
 **Section sources**
 - [LoginPage.jsx:1-110](file://frontend/src/pages/LoginPage.jsx#L1-L110)
@@ -1357,6 +1478,8 @@ Key features:
 - [session.js:1-20](file://frontend/src/lib/session.js#L1-L20)
 - [api.js:1-37](file://frontend/src/lib/api.js#L1-L37)
 - [rfid.js:1-38](file://frontend/src/lib/rfid.js#L1-L38)
+- [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
+- [OverviewTab.jsx:65-100](file://frontend/src/components/OverviewTab.jsx#L65-L100)
 
 ## Security Considerations
 
@@ -1377,12 +1500,14 @@ Key features:
 - Password strength requirements enforced
 - EPC validation with uppercase conversion and length limits
 - Master data validation with configurable maximum lengths
+- **Enhanced**: Trend parameter validation with range checking (hari: 1-90, offset: -840 to 840)
 
 ### Database Security
 - Sequelize ORM used for parameterized queries
 - Unique constraints on email addresses and master data names
 - Proper error handling for database operations
 - Foreign key constraint protection for master data deletion
+- **Enhanced**: Timezone-safe date queries with DATE_ADD for trend calculations
 
 ### Authentication Middleware
 - All operational endpoints protected by requireAuth middleware
@@ -1395,6 +1520,7 @@ Key features:
 - [auth.js:9-19](file://backend/routes/auth.js#L9-L19)
 - [users.js:23-63](file://backend/routes/users.js#L23-L63)
 - [master.js:11-23](file://backend/routes/master.js#L11-L23)
+- [helm.js:109-117](file://backend/routes/helm.js#L109-L117)
 
 ## Error Handling Patterns
 
@@ -1432,12 +1558,13 @@ All API endpoints follow a consistent error response format:
 - EPC validation errors: 400 Bad Request
 - Master data reference errors: 400 Bad Request
 - Status-based deletion restrictions: 409 Conflict
+- **Enhanced**: Trend parameter validation errors: 400 Bad Request (invalid hari or offset)
 
 **Section sources**
 - [errors.js:1-20](file://backend/lib/errors.js#L1-L20)
 - [users.js:94-167](file://backend/routes/users.js#L94-L167)
 - [rfid.js:72-114](file://backend/routes/rfid.js#L72-L114)
-- [helm.js:107-183](file://backend/routes/helm.js#L107-L183)
+- [helm.js:107-251](file://backend/routes/helm.js#L107-L251)
 
 ## Troubleshooting Guide
 
@@ -1455,6 +1582,19 @@ All API endpoints follow a consistent error response format:
 - **Issue**: SSE connection rejected
   - **Solution**: Ensure token is passed via query parameter for EventSource
   - **Debug**: Check network tab for 401 responses
+
+#### Dashboard Data Issues
+- **Issue**: Summary data not loading
+  - **Solution**: Check /api/helm/summary endpoint availability
+  - **Debug**: Verify database connectivity and helmet table structure
+
+- **Issue**: Trend chart shows empty data
+  - **Solution**: Verify timezone offset parameter and date range
+  - **Debug**: Check /api/helm/trend endpoint with correct hari and offset parameters
+
+- **Issue**: KPI cards display incorrect values
+  - **Solution**: Ensure since parameter is properly formatted ISO date
+  - **Debug**: Test summary endpoint directly with curl
 
 #### Database Connection Issues
 - **Issue**: Database health check fails
@@ -1494,11 +1634,13 @@ All API endpoints follow a consistent error response format:
 - Check database connectivity and migrations
 - Confirm MQTT broker is running for RFID operations
 - Test SSE connections in browser developer tools
+- **Enhanced**: Test summary and trend endpoints for dashboard functionality
 
 **Section sources**
 - [database.js:28-45](file://backend/config/database.js#L28-L45)
 - [app.js:32-36](file://backend/app.js#L32-L36)
 - [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
+- [helm.js:109-117](file://backend/routes/helm.js#L109-L117)
 
 ## Conclusion
 The API system provides a comprehensive foundation for RFID operations, helmet registration workflows, master data management, and audit log access with robust security measures, proper error handling, and production-ready health monitoring. The JWT-based authentication ensures secure stateless sessions, while the real-time SSE streaming enables live dashboard updates without polling overhead.
@@ -1506,6 +1648,8 @@ The API system provides a comprehensive foundation for RFID operations, helmet r
 Key features implemented:
 - **Complete RFID Operations**: Scanner control, mode switching, statistics reset, and real-time monitoring
 - **Helmet Registration Workflow**: Full CRUD operations with EPC tracking and master data integration
+- **Production Analytics**: Summary statistics and trend visualization for dashboard KPI display
+- **Timezone-Aware Trends**: Daily production trend data with client timezone support
 - **Master Data Management**: Generic CRUD router for colors and variants with validation and referential integrity
 - **Audit Logging**: Scan history tracking with filtering and pagination capabilities
 - **Real-Time Streaming**: Server-Sent Events for live dashboard updates with automatic reconnection
@@ -1520,3 +1664,5 @@ For production deployment, consider implementing:
 - Load balancing considerations for SSE connections
 - Redis or similar for distributed SSE client management
 - Circuit breakers for external dependencies like MQTT broker
+- **Enhanced**: Caching layer for summary and trend endpoints to reduce database load
+- **Enhanced**: Performance monitoring for dashboard data aggregation queries

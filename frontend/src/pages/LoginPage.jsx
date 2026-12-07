@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { CircleAlert, Loader2 } from 'lucide-react'
+import AuthLayout from '../components/AuthLayout.jsx'
+import PasswordField from '../components/ui/PasswordField.jsx'
 import { readSession, saveSession } from '../lib/session.js'
 
 function LoginPage() {
@@ -43,72 +46,62 @@ function LoginPage() {
   }
 
   return (
-    <main className="page">
-      <section className="card">
-        <p className="brand">
-          <span className="brand__mark" aria-hidden="true">
-            H
-          </span>
-          HelmTrack RFID
-        </p>
-        <p className="eyebrow">Masuk ke aplikasi</p>
-        <h1>Masuk</h1>
-        <p className="intro">Gunakan email dan password yang sudah terdaftar.</p>
-
-        <form className="form" onSubmit={handleSubmit}>
-          <div className="field">
-            <label className="field__label" htmlFor="email">
-              Email
-            </label>
-            <input
-              id="email"
-              className="field__input"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="nama@contoh.com"
-              autoComplete="email"
-              required
-              disabled={loading}
-            />
-          </div>
-
-          <div className="field">
-            <label className="field__label" htmlFor="password">
-              Password
-            </label>
-            <input
-              id="password"
-              className="field__input"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Minimal 8 karakter"
-              autoComplete="current-password"
-              required
-              disabled={loading}
-            />
-          </div>
-
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-
-          <button type="submit" className="button button--primary" disabled={loading}>
-            {loading ? 'Memproses…' : 'Masuk'}
-          </button>
-        </form>
-
-        <p className="switch">
+    <AuthLayout
+      eyebrow="Masuk ke aplikasi"
+      title="Masuk"
+      intro="Gunakan email dan password yang sudah terdaftar."
+      footer={
+        <>
           Belum punya akun?{' '}
           <Link className="link" to="/helper">
             Daftar di sini
           </Link>
-        </p>
-      </section>
-    </main>
+        </>
+      }
+    >
+      <form className="form" onSubmit={handleSubmit}>
+        <div className="field">
+          <label className="field__label" htmlFor="email">
+            Email
+          </label>
+          <input
+            id="email"
+            className="field__input"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="nama@contoh.com"
+            autoComplete="email"
+            required
+            disabled={loading}
+          />
+        </div>
+
+        <PasswordField
+          id="password"
+          label="Password"
+          hint="Minimal 8 karakter."
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          placeholder="Minimal 8 karakter"
+          autoComplete="current-password"
+          minLength={8}
+          disabled={loading}
+        />
+
+        {error ? (
+          <p className="alert" role="alert">
+            <CircleAlert className="icon icon--sm" aria-hidden="true" />
+            {error}
+          </p>
+        ) : null}
+
+        <button type="submit" className="button button--primary button--block" disabled={loading}>
+          {loading ? <Loader2 className="icon spinner" aria-hidden="true" /> : null}
+          {loading ? 'Memproses…' : 'Masuk'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }
 
