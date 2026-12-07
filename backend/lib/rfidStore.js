@@ -3,6 +3,7 @@
 
 const OFFLINE_TIMEOUT = Number(process.env.RFID_OFFLINE_TIMEOUT_MS) || 15000
 const MAX_ACTIVITIES = 20
+const MAX_SESSION_SCANS = 50
 const SERVER_DEDUPE_MS = 10000
 const MAX_TRACKED_TAGS = 300
 
@@ -41,10 +42,12 @@ let brokerConnected = false
 
 // Mode pencatatan helm yang dipilih di web (satu reader dipakai bergantian)
 export const RECORD_MODES = ['registrasi', 'finish_good', 'muat']
+export const SCAN_ACTIONS = ['single', 'multi', 'idle']
 
 let recordMode = null
 let pendingEpc = null
 let lastScan = null
+let sessionScans = []
 
 const listeners = new Set()
 
@@ -90,6 +93,7 @@ export function setRecordMode(mode) {
   recordMode = mode
   pendingEpc = null
   lastScan = null
+  sessionScans = []
 
   // Jendela dedupe dikosongkan agar box yang sama bisa langsung
   // dipindai lagi di mode yang baru.
@@ -116,6 +120,11 @@ export function clearPendingEpc(epc) {
 
 export function setLastScan(scan) {
   lastScan = { ...scan, time: new Date().toISOString() }
+
+  // Riwayat sesi berjalan: dipakai halaman pemindaian agar operator
+  // melihat hasil pencatatan, bukan telemetri perangkat.
+  sessionScans = [lastScan, ...sessionScans].slice(0, MAX_SESSION_SCANS)
+
   broadcast()
 }
 
@@ -340,6 +349,7 @@ export function buildSnapshot() {
     recordMode,
     pendingEpc,
     lastScan,
+    sessionScans,
 
     totalPackets,
     totalReads,
@@ -354,32 +364,83 @@ export function buildSnapshot() {
   }
 }
 
-export function applyControl(rawMode) {
-  const mode = typeof rawMode === 'string' ? rawMode.trim().toLowerCase() : ''
-
+// Menyiapkan perintah scan berikutnya lalu menaikkan seq agar perangkat
+// menganggapnya perintah baru (payload retained dan idempoten).
+function setScanCommand(mode) {
   if (mode === 'single') {
-    if (scanMode === 'multi') {
-      return { ok: false, status: 409, message: 'Hentikan multi scan sebelum single scan' }
-    }
-
+    scanMode = 'idle'
     singlePending = true
     lastCommandResult = 'Perintah single scan dikirim, menunggu perangkat...'
   } else if (mode === 'multi') {
     scanMode = 'multi'
     singlePending = false
     lastCommandResult = 'Perintah multi scan dikirim, menunggu perangkat...'
-  } else if (mode === 'idle') {
+  } else {
     scanMode = 'idle'
     singlePending = false
     lastCommandResult = 'Perintah stop dikirim, menunggu perangkat...'
-  } else {
-    return { ok: false, status: 400, message: 'Mode tidak dikenal (single/multi/idle)' }
   }
 
   commandSeq++
   commandUpdatedAt = new Date().toISOString()
+}
+
+export function applyControl(rawMode) {
+  const mode = typeof rawMode === 'string' ? rawMode.trim().toLowerCase() : ''
+
+  if (!SCAN_ACTIONS.includes(mode)) {
+    return { ok: false, status: 400, message: 'Mode tidak dikenal (single/multi/idle)' }
+  }
+
+  if (mode === 'single' && scanMode === 'multi') {
+    return { ok: false, status: 409, message: 'Hentikan multi scan sebelum single scan' }
+  }
+
+  setScanCommand(mode)
 
   console.log('[CONTROL]', mode, 'seq=' + commandSeq)
+
+  broadcast()
+
+  return { ok: true, status: 200, message: lastCommandResult }
+}
+
+// Satu klik di halaman pemindaian: mode pencatatan dan perintah scan dikirim
+// bersamaan agar perangkat tidak memakai mode lama saat memindai.
+export function applyScanSession(rawMode, rawAction) {
+  const mode = typeof rawMode === 'string' ? rawMode.trim().toLowerCase() : ''
+  const action = typeof rawAction === 'string' ? rawAction.trim().toLowerCase() : ''
+
+  if (!RECORD_MODES.includes(mode)) {
+    return {
+      ok: false,
+      status: 400,
+      message: `Mode pencatatan tidak dikenal (${RECORD_MODES.join('/')})`,
+    }
+  }
+
+  if (!SCAN_ACTIONS.includes(action)) {
+    return { ok: false, status: 400, message: 'Aksi scan tidak dikenal (single/multi/idle)' }
+  }
+
+  if (recordMode !== mode) {
+    setRecordMode(mode)
+  }
+
+  if (action !== 'idle') {
+    sessionScans = []
+    lastScan = null
+
+    // Sesi baru: box yang sama boleh langsung dipindai lagi tanpa
+    // tertahan jendela dedupe dari sesi sebelumnya.
+    for (const tag of tagIndex.values()) {
+      tag.lastSeenMs = 0
+    }
+  }
+
+  setScanCommand(action)
+
+  console.log('[SCAN]', mode, action, 'seq=' + commandSeq)
 
   broadcast()
 

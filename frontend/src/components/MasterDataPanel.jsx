@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Check, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { createMaster, deleteMaster, fetchMaster, updateMaster } from '../lib/helm.js'
+import { rowItem } from '../lib/motion.js'
 import ConfirmDialog from './ui/ConfirmDialog.jsx'
 import EmptyState from './ui/EmptyState.jsx'
 import { useToast } from './ui/toastContext.js'
@@ -132,64 +134,66 @@ function MasterDataPanel({ kind, title, maxLength }) {
                 </td>
               </tr>
             ) : (
-              rows.map((item) =>
-                editing?.id === item.id ? (
-                  <tr key={item.id} className="table__row--editing">
-                    <td colSpan={2}>
-                      <form className="toolbar" onSubmit={handleSaveEdit}>
-                        <input
-                          className="field__input"
-                          aria-label={`Ubah ${title.toLowerCase()}`}
-                          value={editing.nama}
-                          maxLength={maxLength}
-                          onChange={(event) => setEditing({ ...editing, nama: event.target.value })}
-                          required
-                          disabled={busy}
-                        />
-                        <button type="submit" className="button button--primary button--small" disabled={busy}>
-                          {busy ? <Loader2 className="icon icon--sm spinner" aria-hidden="true" /> : <Check className="icon icon--sm" aria-hidden="true" />}
-                          Simpan
-                        </button>
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => setEditing(null)}
-                          disabled={busy}
-                        >
-                          <X className="icon icon--sm" aria-hidden="true" />
-                          Batal
-                        </button>
-                      </form>
-                    </td>
-                  </tr>
-                ) : (
-                  <tr key={item.id}>
-                    <td>{item.nama}</td>
-                    <td>
-                      <div className="table__actions">
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => setEditing({ id: item.id, nama: item.nama })}
-                          disabled={busy}
-                        >
-                          <Pencil className="icon icon--sm" aria-hidden="true" />
-                          Ubah
-                        </button>
-                        <button
-                          type="button"
-                          className="button button--danger button--small"
-                          onClick={() => setPendingDelete(item)}
-                          disabled={busy}
-                        >
-                          <Trash2 className="icon icon--sm" aria-hidden="true" />
-                          Hapus
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ),
-              )
+              <AnimatePresence initial={false}>
+                {rows.map((item) =>
+                  editing?.id === item.id ? (
+                    <motion.tr key={item.id} className="table__row--editing" {...rowItem}>
+                      <td colSpan={2}>
+                        <form className="toolbar" onSubmit={handleSaveEdit}>
+                          <input
+                            className="field__input"
+                            aria-label={`Ubah ${title.toLowerCase()}`}
+                            value={editing.nama}
+                            maxLength={maxLength}
+                            onChange={(event) => setEditing({ ...editing, nama: event.target.value })}
+                            required
+                            disabled={busy}
+                          />
+                          <button type="submit" className="button button--primary button--small" disabled={busy}>
+                            {busy ? <Loader2 className="icon icon--sm spinner" aria-hidden="true" /> : <Check className="icon icon--sm" aria-hidden="true" />}
+                            Simpan
+                          </button>
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => setEditing(null)}
+                            disabled={busy}
+                          >
+                            <X className="icon icon--sm" aria-hidden="true" />
+                            Batal
+                          </button>
+                        </form>
+                      </td>
+                    </motion.tr>
+                  ) : (
+                    <motion.tr key={item.id} {...rowItem}>
+                      <td>{item.nama}</td>
+                      <td>
+                        <div className="table__actions">
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => setEditing({ id: item.id, nama: item.nama })}
+                            disabled={busy}
+                          >
+                            <Pencil className="icon icon--sm" aria-hidden="true" />
+                            Ubah
+                          </button>
+                          <button
+                            type="button"
+                            className="button button--danger button--small"
+                            onClick={() => setPendingDelete(item)}
+                            disabled={busy}
+                          >
+                            <Trash2 className="icon icon--sm" aria-hidden="true" />
+                            Hapus
+                          </button>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  ),
+                )}
+              </AnimatePresence>
             )}
           </tbody>
         </table>

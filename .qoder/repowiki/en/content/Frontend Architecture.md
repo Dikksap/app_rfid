@@ -4,21 +4,20 @@
 **Referenced Files in This Document**
 - [App.jsx](file://frontend/src/App.jsx)
 - [main.jsx](file://frontend/src/main.jsx)
+- [AppShell.jsx](file://frontend/src/components/AppShell.jsx)
+- [AuthLayout.jsx](file://frontend/src/components/AuthLayout.jsx)
 - [LoginPage.jsx](file://frontend/src/pages/LoginPage.jsx)
 - [RegisterPage.jsx](file://frontend/src/pages/RegisterPage.jsx)
-- [DashboardPage.jsx](file://frontend/src/pages/DashboardPage.jsx)
-- [OverviewTab.jsx](file://frontend/src/components/OverviewTab.jsx)
-- [TrendChart.jsx](file://frontend/src/components/TrendChart.jsx)
-- [HelmDataTab.jsx](file://frontend/src/components/HelmDataTab.jsx)
-- [HelmRegisterForm.jsx](file://frontend/src/components/HelmRegisterForm.jsx)
-- [MasterDataPanel.jsx](file://frontend/src/components/MasterDataPanel.jsx)
-- [DevicePanels.jsx](file://frontend/src/components/DevicePanels.jsx)
-- [MonitorStats.jsx](file://frontend/src/components/MonitorStats.jsx)
-- [RecordModePanel.jsx](file://frontend/src/components/RecordModePanel.jsx)
+- [OverviewPage.jsx](file://frontend/src/pages/OverviewPage.jsx)
+- [ConfirmDialog.jsx](file://frontend/src/components/ui/ConfirmDialog.jsx)
+- [ToastProvider.jsx](file://frontend/src/components/ui/ToastProvider.jsx)
+- [PasswordField.jsx](file://frontend/src/components/ui/PasswordField.jsx)
+- [EmptyState.jsx](file://frontend/src/components/ui/EmptyState.jsx)
 - [api.js](file://frontend/src/lib/api.js)
 - [helm.js](file://frontend/src/lib/helm.js)
 - [rfid.js](file://frontend/src/lib/rfid.js)
 - [session.js](file://frontend/src/lib/session.js)
+- [motion.js](file://frontend/src/lib/motion.js)
 - [App.css](file://frontend/src/App.css)
 - [index.css](file://frontend/src/index.css)
 - [vite.config.js](file://frontend/vite.config.js)
@@ -27,12 +26,13 @@
 
 ## Update Summary
 **Changes Made**
-- Added new OverviewTab component with comprehensive KPI display, trend charts, and real-time monitoring
-- Implemented TrendChart component with interactive SVG-based bar charts and responsive tooltips
-- Redesigned DashboardPage with complete app shell pattern including sidebar navigation and topbar
-- Enhanced design system with extensive CSS custom properties for consistent theming
-- Updated dashboard layout with modern grid-based responsive design patterns
-- Integrated comprehensive status indicators and real-time connection feedback
+- Implemented comprehensive UI/UX overhaul with collapsible sidebar system and app shell pattern
+- Added new AuthLayout component for consistent authentication page design
+- Created new UI component library including ConfirmDialog, ToastProvider, PasswordField, and EmptyState
+- Enhanced dashboard with interactive charts and KPI displays through OverviewPage
+- Updated styling system with responsive grid layouts and comprehensive CSS custom properties
+- Improved data management components with advanced filtering and loading states
+- Integrated motion animations and accessibility features throughout the application
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -51,84 +51,84 @@
 14. [Conclusion](#conclusion)
 
 ## Introduction
-This document describes the complete React frontend built with Vite, featuring a sophisticated multi-page application architecture with JWT authentication, real-time RFID monitoring, and production tracking capabilities. The application includes login/register pages, a comprehensive dashboard with tabbed navigation for scanning, data management, and master data operations, real-time MQTT connectivity feedback, and robust state management patterns. It maintains enhanced Docker support and development environment setup while providing a full-featured industrial user experience with modern design principles and responsive layouts.
+This document describes the complete React frontend built with Vite, featuring a sophisticated multi-page application architecture with JWT authentication, real-time RFID monitoring, and production tracking capabilities. The application includes login/register pages with consistent authentication layouts, a comprehensive dashboard with collapsible sidebar navigation, real-time MQTT connectivity feedback, and robust state management patterns. It maintains enhanced Docker support and development environment setup while providing a full-featured industrial user experience with modern design principles, responsive layouts, and comprehensive accessibility features.
 
 ## Project Structure
 The frontend is now a comprehensive React application organized into logical modules with clear separation of concerns:
 - Entry point wraps the application with BrowserRouter for client-side routing
-- Root component manages route definitions and navigation
-- Pages directory contains main application screens (Login, Register, Dashboard)
-- Components directory houses specialized panel components for RFID operations
-- Lib directory provides utility functions for API calls, session management, and data formatting
+- Root component manages route definitions and navigation with motion animations
+- Pages directory contains main application screens (Login, Register, Overview, Device, etc.)
+- Components directory houses specialized panel components and reusable UI elements
+- UI component library provides consistent design patterns (ConfirmDialog, ToastProvider, etc.)
+- Lib directory provides utility functions for API calls, session management, and animation utilities
 - CSS files maintain responsive design with modern styling approaches and comprehensive design system
 
 ```mermaid
 graph TB
 A["frontend/src/main.jsx"] --> B["BrowserRouter Provider"]
 B --> C["frontend/src/App.jsx"]
-C --> D["Route: / -> LoginPage"]
-C --> E["Route: /helper -> RegisterPage"]
-C --> F["Route: /dashboard -> DashboardPage"]
-F --> G["Sidebar Navigation"]
+C --> D["Route: / -> LoginPage (AuthLayout)"]
+C --> E["Route: /helper -> RegisterPage (AuthLayout)"]
+C --> F["Route: /dashboard -> OverviewPage (AppShell)"]
+F --> G["Collapsible Sidebar Navigation"]
 F --> H["Topbar Status"]
-F --> I["OverviewTab"]
-F --> J["RecordModePanel"]
-F --> K["HelmRegisterForm"]
-F --> L["DevicePanels"]
-F --> M["HelmDataTab"]
-F --> N["MasterDataPanel"]
-I --> O["TrendChart"]
-G --> P["Navigation Items"]
-H --> Q["Status Indicators"]
-O --> R["SVG Chart"]
+F --> I["OverviewTab Content"]
+G --> J["Navigation Items"]
+H --> K["Status Indicators"]
+C --> L["ToastProvider Context"]
+C --> M["Motion Animations"]
 ```
 
 **Diagram sources**
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
-- [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
-- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
-- [OverviewTab.jsx:1-258](file://frontend/src/components/OverviewTab.jsx#L1-L258)
-- [TrendChart.jsx:1-218](file://frontend/src/components/TrendChart.jsx#L1-L218)
+- [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
+- [AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
+- [AuthLayout.jsx:1-58](file://frontend/src/components/AuthLayout.jsx#L1-L58)
 
 **Section sources**
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
-- [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
+- [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
 
 ## Core Components
-The application consists of several key components working together with real-time capabilities:
+The application consists of several key components working together with real-time capabilities and enhanced UI/UX:
 
 ### Application Router (App.jsx)
-- Manages client-side routing using react-router-dom
-- Defines three main routes: login, register, and dashboard
+- Manages client-side routing using react-router-dom with motion animations
+- Defines protected routes with AppShell wrapper for authenticated users
 - Provides fallback navigation for undefined routes
-- Imports and configures page components
+- Integrates ToastProvider context for global notifications
+- Uses AnimatePresence for smooth page transitions
 
-### Authentication Pages
-- **LoginPage**: Handles user authentication with form validation and JWT session creation
-- **RegisterPage**: Manages new user registration with password confirmation and validation
+### Authentication Layout System
+- **AuthLayout**: Consistent authentication page framework with brand panel and form card
+- **LoginPage**: User authentication with email/password fields and session management
+- **RegisterPage**: New user registration with validation and success states
 
-### Dashboard System
-- **DashboardPage**: Main application hub with app shell pattern, sidebar navigation, and real-time MQTT connectivity
-- **OverviewTab**: Comprehensive dashboard overview with KPI cards, trend charts, and live status monitoring
-- **TrendChart**: Interactive SVG-based bar chart with hover tooltips and responsive design
-- **RecordModePanel**: Production mode selection with real-time scan results display
-- **HelmRegisterForm**: Helmet registration form with master data integration
-- **DevicePanels**: Real-time device status monitoring and control interface
-- **HelmDataTab**: Comprehensive helmet data management with filtering and search
-- **MasterDataPanel**: CRUD operations for color and variant master data
+### App Shell Pattern (AppShell.jsx)
+- **Collapsible Sidebar**: Responsive navigation with drawer on mobile and collapsible on desktop
+- **Topbar**: Dynamic title/subtitle display with device status indicators
+- **Content Area**: Tab-based content switching with motion animations
+- **User Identity**: Session management with logout functionality
+- **Accessibility**: Full keyboard navigation and screen reader support
 
-**Updated** Added new OverviewTab and TrendChart components that provide comprehensive dashboard functionality with KPI metrics, trend visualization, and real-time monitoring capabilities.
+### UI Component Library
+- **ConfirmDialog**: Accessible confirmation dialogs with loading states
+- **ToastProvider**: Global notification system with auto-dismiss and manual close
+- **PasswordField**: Reusable password input with visibility toggle
+- **EmptyState**: Consistent empty state presentation with icons and actions
+
+**Updated** Completely redesigned with app shell pattern, collapsible sidebar system, and comprehensive UI component library for consistent user experience.
 
 **Section sources**
-- [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
-- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
-- [OverviewTab.jsx:1-258](file://frontend/src/components/OverviewTab.jsx#L1-L258)
-- [TrendChart.jsx:1-218](file://frontend/src/components/TrendChart.jsx#L1-L218)
-- [RecordModePanel.jsx:1-72](file://frontend/src/components/RecordModePanel.jsx#L1-L72)
-- [HelmRegisterForm.jsx:1-124](file://frontend/src/components/HelmRegisterForm.jsx#L1-L124)
-- [DevicePanels.jsx:1-55](file://frontend/src/components/DevicePanels.jsx#L1-L55)
-- [HelmDataTab.jsx:1-217](file://frontend/src/components/HelmDataTab.jsx#L1-217)
-- [MasterDataPanel.jsx:1-166](file://frontend/src/components/MasterDataPanel.jsx#L1-166)
+- [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
+- [AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
+- [AuthLayout.jsx:1-58](file://frontend/src/components/AuthLayout.jsx#L1-L58)
+- [LoginPage.jsx:1-109](file://frontend/src/pages/LoginPage.jsx#L1-L109)
+- [RegisterPage.jsx:1-180](file://frontend/src/pages/RegisterPage.jsx#L1-L180)
+- [ConfirmDialog.jsx:1-116](file://frontend/src/components/ui/ConfirmDialog.jsx#L1-L116)
+- [ToastProvider.jsx:1-92](file://frontend/src/components/ui/ToastProvider.jsx#L1-L92)
+- [PasswordField.jsx:1-59](file://frontend/src/components/ui/PasswordField.jsx#L1-L59)
+- [EmptyState.jsx:1-17](file://frontend/src/components/ui/EmptyState.jsx#L1-L17)
 
 ## Architecture Overview
 The frontend follows a modern React architecture with client-side routing, real-time data streaming, and component-based organization:
@@ -138,35 +138,38 @@ sequenceDiagram
 participant Browser as "Browser"
 participant Router as "react-router-dom"
 participant App as "App.jsx"
-participant Page as "DashboardPage"
+participant AuthLayout as "AuthLayout"
+participant AppShell as "AppShell"
 participant Session as "Session Manager"
 participant MQTT as "EventSource Stream"
 participant API as "Backend API"
 Browser->>Router : Initialize BrowserRouter
 Router->>App : Render App component
 App->>Router : Define Routes (/login, /register, /dashboard)
-Router->>Page : Navigate to appropriate page
-Page->>Session : Check/read JWT session
+Router->>AuthLayout : Render auth pages
+Router->>AppShell : Render protected routes
+AppShell->>Session : Check/read JWT session
 Session->>LocalStorage : Get/set auth_session
-Page->>MQTT : Connect EventSource stream
+AppShell->>MQTT : Connect EventSource stream
 MQTT->>API : Real-time data updates
-Page->>API : HTTP requests for CRUD operations
-Page-->>Browser : Render updated UI with real-time data
+AppShell-->>Browser : Render updated UI with real-time data
 ```
 
 **Diagram sources**
 - [main.jsx:1-14](file://frontend/src/main.jsx#L1-L14)
-- [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
-- [DashboardPage.jsx:92-144](file://frontend/src/pages/DashboardPage.jsx#L92-L144)
+- [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
+- [AppShell.jsx:86-98](file://frontend/src/components/AppShell.jsx#L86-L98)
 - [rfid.js:22-38](file://frontend/src/lib/rfid.js#L22-L38)
 
 The architecture emphasizes:
-- Client-side routing for seamless navigation
+- Client-side routing with motion animations for seamless navigation
+- Protected routes with AppShell wrapper for authenticated users
 - Real-time MQTT connectivity via EventSource
 - JWT authentication with secure token management
-- Separation of concerns between pages and components
+- Separation of concerns between auth pages and app shell
 - Robust error handling and loading states
 - Responsive design patterns with mobile-first approach
+- Comprehensive accessibility features throughout
 
 ## Detailed Component Analysis
 
@@ -176,6 +179,7 @@ Responsibilities:
 - JWT session creation and navigation to dashboard
 - Error handling and loading states
 - Redirect authenticated users to dashboard
+- Consistent layout with AuthLayout component
 
 State model:
 - email: string (user input)
@@ -188,8 +192,10 @@ Authentication flow:
 - Success saves JWT token and navigates to dashboard
 - Failure displays error message and sets error status
 
+**Updated** Now uses AuthLayout component for consistent authentication page design and PasswordField for enhanced password input experience.
+
 **Section sources**
-- [LoginPage.jsx](file://frontend/src/pages/LoginPage.jsx)
+- [LoginPage.jsx:1-109](file://frontend/src/pages/LoginPage.jsx#L1-L109)
 
 ### Register Page Component
 Responsibilities:
@@ -197,6 +203,7 @@ Responsibilities:
 - Password confirmation checking
 - API integration for user creation
 - Success state management and navigation
+- Consistent layout with AuthLayout component
 
 Form validation:
 - Password match validation
@@ -204,160 +211,142 @@ Form validation:
 - Email format validation
 - Minimum password length enforcement
 
-**Section sources**
-- [RegisterPage.jsx](file://frontend/src/pages/RegisterPage.jsx)
+**Updated** Enhanced with AuthLayout component and PasswordField for improved user experience and consistent design patterns.
 
-### Dashboard Component
+**Section sources**
+- [RegisterPage.jsx:1-180](file://frontend/src/pages/RegisterPage.jsx#L1-L180)
+
+### App Shell Component
 Responsibilities:
-- App shell pattern with sidebar navigation and topbar
-- Tabbed navigation between overview, scan, data, and master features
-- Real-time MQTT event handling and snapshot management
+- Collapsible sidebar navigation with responsive behavior
+- Topbar with dynamic title and device status indicators
+- Content area with tab-based switching and motion animations
 - User session management and logout functionality
 - Protected route access control with JWT validation
 
-Tab system:
-- Ringkasan (Overview) - KPI production metrics and daily trends
-- Pemindaian (Scanning) - RFID scanning and recording modes
-- Data helm (Helmet data) - Production tracking and management
-- Master data - Color and variant configuration
+Features:
+- Mobile drawer navigation with ESC key support
+- Desktop collapsible sidebar with localStorage persistence
+- Active route highlighting and navigation hints
+- Real-time device status display on device page
+- Accessibility features including ARIA labels and keyboard navigation
 
-**Updated** Completely redesigned with app shell pattern including responsive sidebar navigation, topbar with status indicators, and improved user experience.
+**New** Completely redesigned with app shell pattern providing professional enterprise-grade navigation and user interface.
 
 **Section sources**
-- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
+- [AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
 
-### Overview Tab Component
+### Auth Layout Component
 Responsibilities:
-- KPI metrics display with production statistics
-- Daily trend visualization with interactive charts
-- Live status monitoring with real-time updates
-- Recent activity feed with scan logs
+- Consistent authentication page framework
+- Brand panel with product information and feature highlights
+- Form card container with proper spacing and typography
+- Footer section for additional links and actions
 
 Features:
-- Five key performance indicators (KPIs) with icons and hints
-- Interactive 7-day and 30-day trend charts
-- Real-time device status and connection indicators
-- Last scan information with helmet details
-- Recent activity table with filtering options
+- Responsive two-column layout on desktop, stacked on mobile
+- Animated feature points with staggered entrance
+- Flexible content area for different auth forms
+- Consistent branding and visual hierarchy
 
-**New** Added comprehensive overview functionality that provides production insights through visual metrics and trend analysis.
+**New** Added to provide consistent authentication experience across login and registration pages.
 
 **Section sources**
-- [OverviewTab.jsx:1-258](file://frontend/src/components/OverviewTab.jsx#L1-L258)
+- [AuthLayout.jsx:1-58](file://frontend/src/components/AuthLayout.jsx#L1-L58)
 
-### Trend Chart Component
+### Overview Page Component
 Responsibilities:
-- Interactive SVG-based bar chart visualization
-- Hover tooltips with detailed data information
-- Responsive design with dynamic sizing
-- Legend with total calculations
+- Dashboard overview with KPI metrics and trend visualization
+- Real-time snapshot data from RFID events
+- Navigation to detailed data pages
+- Refresh mechanism based on scan activity
 
 Features:
-- Custom SVG path rendering for rounded bars
-- Automatic axis scaling and tick generation
-- Mouse interaction for data exploration
-- Accessible data table for screen readers
+- Integration with RFID context for real-time data
+- Navigation handlers for related pages
+- Automatic refresh on new scan activities
 
-**New** Implemented custom chart component that provides production trend visualization without external chart libraries.
+**New** Simplified page component that focuses on data presentation and navigation.
 
 **Section sources**
-- [TrendChart.jsx:1-218](file://frontend/src/components/TrendChart.jsx#L1-L218)
+- [OverviewPage.jsx:1-19](file://frontend/src/pages/OverviewPage.jsx#L1-L19)
 
-### Recording Mode Panel
+### UI Component Library
+
+#### Confirm Dialog Component
 Responsibilities:
-- Production mode selection (registration, finish good, loading)
-- Real-time scan result display with status indicators
-- Last scan information with helmet details
-- Mode-specific hints and instructions
+- Accessible confirmation dialogs with proper focus management
+- Loading states during async operations
+- Keyboard navigation and escape key support
+- Portal rendering for proper z-index management
 
 Features:
-- Dynamic mode switching with visual feedback
-- Real-time scan result processing
-- Helmet information display when available
-- Accessible tab button implementation
+- Customizable tone (danger/primary)
+- Configurable labels and descriptions
+- Focus trap and return focus on close
+- Animation with motion library
+
+**New** Replaces native window.confirm with accessible, styled confirmation dialogs.
 
 **Section sources**
-- [RecordModePanel.jsx:1-72](file://frontend/src/components/RecordModePanel.jsx#L1-L72)
+- [ConfirmDialog.jsx:1-116](file://frontend/src/components/ui/ConfirmDialog.jsx#L1-L116)
 
-### Helmet Registration Form
+#### Toast Provider Component
 Responsibilities:
-- Helmet registration with pending EPC from RFID scan
-- Master data integration for color and variant selection
-- Form validation and submission handling
-- Success and error state management
-
-Form fields:
-- Pending EPC (auto-filled from RFID scan)
-- Color selection (dropdown from master data)
-- Variant selection (dropdown from master data)
-
-**Section sources**
-- [HelmRegisterForm.jsx:1-124](file://frontend/src/components/HelmRegisterForm.jsx#L1-L124)
-
-### Device Panels Component
-Responsibilities:
-- Real-time device status monitoring
-- MQTT broker connection status display
-- ESP32 device information presentation
-- Control actions for single/multi scan modes
-
-Sub-components:
-- MonitorStats: Statistics and control buttons
-- MonitorTables: Tag and activity tables
-
-**Section sources**
-- [DevicePanels.jsx:1-55](file://frontend/src/components/DevicePanels.jsx#L1-L55)
-
-### Monitor Stats Component
-Responsibilities:
-- Online/offline status display with visual indicators
-- Device mode indication (idle, single scan, multi scan)
-- MQTT broker connection status
-- Statistics display (total packets, reads, unique tags)
-- Control actions for scan operations
+- Global notification system with toast messages
+- Auto-dismiss functionality with configurable duration
+- Manual dismiss capability
+- Tone-based styling (success, error, info)
 
 Features:
-- Real-time status updates from MQTT events
-- Disabled state management during busy operations
-- Command sequence tracking and result display
+- Context-based API for showing/hiding toasts
+- Animation with motion library
+- Proper cleanup of timers and event listeners
+- Screen reader friendly with aria-live regions
+
+**New** Provides centralized notification management throughout the application.
 
 **Section sources**
-- [MonitorStats.jsx:1-84](file://frontend/src/components/MonitorStats.jsx#L1-L84)
+- [ToastProvider.jsx:1-92](file://frontend/src/components/ui/ToastProvider.jsx#L1-L92)
 
-### Helmet Data Tab
+#### Password Field Component
 Responsibilities:
-- Production summary statistics display
-- Helmet data table with filtering and search
-- Scan log display with result badges
-- Delete operations for registered helmets
+- Reusable password input with visibility toggle
+- Form validation and error display
+- Accessibility features including proper labels and ARIA attributes
+- Consistent styling with design system
 
 Features:
-- Status filtering (registered, finish good, out)
-- EPC search functionality
-- Real-time refresh on new scans
-- Time formatting for timestamps
+- Eye icon toggle for password visibility
+- Error state display with alert styling
+- Hint text support
+- Disabled state handling
+
+**New** Standardizes password input behavior across the application.
 
 **Section sources**
-- [HelmDataTab.jsx:1-217](file://frontend/src/components/HelmDataTab.jsx#L1-217)
+- [PasswordField.jsx:1-59](file://frontend/src/components/ui/PasswordField.jsx#L1-L59)
 
-### Master Data Panel
+#### Empty State Component
 Responsibilities:
-- CRUD operations for color and variant master data
-- Add, edit, delete functionality
-- Form validation and error handling
-- Real-time data synchronization
+- Consistent empty state presentation
+- Icon, title, hint, and action support
+- Compact mode for smaller spaces
+- Flexible content area
 
 Features:
-- Inline editing capability
-- Confirmation dialogs for deletions
-- Loading states during operations
-- Length validation for names
+- Optional icon display
+- Configurable compact sizing
+- Action button support
+- Clean, minimal design
+
+**New** Provides consistent messaging when no data is available.
 
 **Section sources**
-- [MasterDataPanel.jsx:1-166](file://frontend/src/components/MasterDataPanel.jsx#L1-166)
+- [EmptyState.jsx:1-17](file://frontend/src/components/ui/EmptyState.jsx#L1-L17)
 
 ## Authentication System
-The application implements a robust JWT-based authentication system:
+The application implements a robust JWT-based authentication system with enhanced UI/UX:
 
 ### Session Management (session.js)
 - **readSession()**: Retrieves and parses JWT session data from localStorage
@@ -386,13 +375,13 @@ Valid --> |No| Redirect["Redirect to /"]
 ```
 
 **Diagram sources**
-- [LoginPage.jsx](file://frontend/src/pages/LoginPage.jsx)
+- [LoginPage.jsx:21-46](file://frontend/src/pages/LoginPage.jsx#L21-L46)
 - [session.js:1-20](file://frontend/src/lib/session.js#L1-L20)
-- [DashboardPage.jsx:92-144](file://frontend/src/pages/DashboardPage.jsx#L92-L144)
+- [AppShell.jsx:86-98](file://frontend/src/components/AppShell.jsx#L86-L98)
 
 **Section sources**
 - [session.js:1-20](file://frontend/src/lib/session.js#L1-L20)
-- [DashboardPage.jsx:92-144](file://frontend/src/pages/DashboardPage.jsx#L92-L144)
+- [AppShell.jsx:86-98](file://frontend/src/components/AppShell.jsx#L86-L98)
 
 ## Real-time Data Management
 The application uses EventSource for real-time MQTT data streaming:
@@ -412,24 +401,24 @@ The application uses EventSource for real-time MQTT data streaming:
 
 ```mermaid
 sequenceDiagram
-participant Dashboard as "DashboardPage"
+participant AppShell as "AppShell"
 participant EventSource as "EventSource"
 participant Backend as "Backend Server"
-Dashboard->>EventSource : connectRfidEvents()
+AppShell->>EventSource : connectRfidEvents()
 EventSource->>Backend : GET /api/rfid/events?token=...
 Backend-->>EventSource : Real-time JSON updates
-EventSource-->>Dashboard : onSnapshot(data)
-Dashboard->>Dashboard : setSnapshot(data)
-Note over Dashboard : UI updates automatically
+EventSource-->>AppShell : onSnapshot(data)
+AppShell->>AppShell : setSnapshot(data)
+Note over AppShell : UI updates automatically
 ```
 
 **Diagram sources**
 - [rfid.js:22-38](file://frontend/src/lib/rfid.js#L22-L38)
-- [DashboardPage.jsx:130-138](file://frontend/src/pages/DashboardPage.jsx#L130-L138)
+- [AppShell.jsx:106-107](file://frontend/src/components/AppShell.jsx#L106-L107)
 
 **Section sources**
 - [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
-- [DashboardPage.jsx:130-138](file://frontend/src/pages/DashboardPage.jsx#L130-L138)
+- [AppShell.jsx:106-107](file://frontend/src/components/AppShell.jsx#L106-L107)
 
 ## API Integration
 The application uses centralized API utilities for consistent request handling:
@@ -450,8 +439,6 @@ The application uses centralized API utilities for consistent request handling:
 - Loading state management
 - Network error recovery
 - Validation error feedback
-
-**Updated** Added new endpoints for summary statistics (`/helm/summary`) and trend data (`/helm/trend`) to support the new OverviewTab component.
 
 **Section sources**
 - [api.js](file://frontend/src/lib/api.js)
@@ -486,11 +473,11 @@ The application uses a comprehensive CSS approach with modern techniques and ext
 - **Interactive Feedback**: Hover states, focus indicators, and loading states
 - **Theme Support**: Light theme with comprehensive color palette
 
-**Updated** Completely redesigned styling system with comprehensive CSS custom properties, app shell pattern, and responsive design principles.
+**Updated** Completely redesigned styling system with comprehensive CSS custom properties, app shell pattern, responsive design principles, and enhanced accessibility features.
 
 **Section sources**
 - [index.css:1-97](file://frontend/src/index.css#L1-L97)
-- [App.css:1-1869](file://frontend/src/App.css#L1-L1869)
+- [App.css:1-200](file://frontend/src/App.css#L1-L200)
 
 ## Vite Configuration
 The Vite configuration maintains enhanced Docker support while supporting the new multi-page architecture:
@@ -547,6 +534,8 @@ graph TB
 App["Application"] --> React["React Core"]
 App --> ReactDOM["React DOM"]
 App --> Router["react-router-dom"]
+App --> Motion["motion/react"]
+App --> Lucide["lucide-react"]
 App --> Vite["Build Tooling"]
 Vite --> Plugin["@vitejs/plugin-react"]
 App --> Lint["oxlint"]
@@ -565,6 +554,7 @@ The application implements several performance optimizations:
 - Single-page application behavior without full page reloads
 - Efficient navigation between pages
 - Minimal re-renders through proper state management
+- Motion animations optimized with reduced motion support
 
 ### Real-time Data Optimization
 - EventSource for efficient real-time updates
@@ -598,11 +588,17 @@ Common issues and resolutions for the enhanced application:
 - **Token authentication failures**: Ensure token is properly passed in query parameters
 - **Memory leaks**: Verify proper cleanup of EventSource connections
 
-### API Integration Issues
-- **Network errors**: Check API proxy configuration and backend availability
-- **CORS policies**: Configure proper CORS headers on backend
-- **Rate limiting**: Implement retry logic for failed requests
-- **Data parsing errors**: Add proper error handling for malformed responses
+### App Shell Issues
+- **Sidebar not collapsing**: Check localStorage permissions and media query breakpoints
+- **Drawer not closing**: Verify ESC key handler and click outside detection
+- **Navigation not updating**: Ensure active route matching logic is correct
+- **Device status not showing**: Verify RFID context provider wrapping
+
+### UI Component Issues
+- **Toasts not appearing**: Check ToastProvider context wrapping
+- **Dialogs not focusing**: Verify portal rendering and focus management
+- **Password field not toggling**: Ensure proper event handling and state updates
+- **Empty states not displaying**: Check conditional rendering logic
 
 ### Development Environment
 - **Hot reload not working**: Verify Vite configuration and file watching settings
@@ -614,14 +610,17 @@ Common issues and resolutions for the enhanced application:
 - **Layout issues on mobile**: Test with device emulation and adjust media queries
 - **Touch interaction problems**: Ensure proper touch event handling
 - **Font scaling issues**: Verify fluid typography calculations
+- **Drawer overlay problems**: Check z-index and backdrop styling
 
-**Updated** Added troubleshooting guidance for new app shell pattern and responsive design issues.
+**Updated** Added troubleshooting guidance for new app shell pattern, UI components, and responsive design issues.
 
 **Section sources**
-- [App.jsx:1-19](file://frontend/src/App.jsx#L1-L19)
-- [DashboardPage.jsx:1-394](file://frontend/src/pages/DashboardPage.jsx#L1-L394)
+- [App.jsx:1-53](file://frontend/src/App.jsx#L1-L53)
+- [AppShell.jsx:1-351](file://frontend/src/components/AppShell.jsx#L1-L351)
+- [ToastProvider.jsx:1-92](file://frontend/src/components/ui/ToastProvider.jsx#L1-L92)
+- [ConfirmDialog.jsx:1-116](file://frontend/src/components/ui/ConfirmDialog.jsx#L1-L116)
 - [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
 - [vite.config.js](file://frontend/vite.config.js)
 
 ## Conclusion
-The frontend has been completely transformed from a simple hello-world interface into a sophisticated industrial-grade React application. The new architecture provides comprehensive RFID monitoring capabilities with real-time MQTT connectivity, JWT authentication, production tracking, and master data management. The addition of the OverviewTab and TrendChart components delivers powerful production insights through visual metrics and trend analysis. The redesigned dashboard with app shell pattern provides an intuitive user interface with responsive sidebar navigation and comprehensive status indicators. The application maintains excellent developer experience through Vite's hot reloading and Docker support while delivering a polished user interface with responsive design, accessibility features, and a comprehensive design system built on CSS custom properties. The modular component structure, robust real-time data handling, and efficient API integration create a solid foundation for future enhancements and scalability in industrial environments.
+The frontend has been completely transformed from a simple hello-world interface into a sophisticated industrial-grade React application. The major UI/UX overhaul introduces a professional app shell pattern with collapsible sidebar navigation, consistent authentication layouts through AuthLayout, and a comprehensive UI component library. The addition of motion animations, accessibility features, and responsive design creates an intuitive user interface suitable for industrial environments. The application maintains excellent developer experience through Vite's hot reloading and Docker support while delivering a polished user interface with comprehensive design system built on CSS custom properties. The modular component structure, robust real-time data handling, and efficient API integration create a solid foundation for future enhancements and scalability in production environments.

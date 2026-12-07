@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { motion } from 'motion/react'
 import {
   Boxes,
   ChartColumn,
@@ -22,6 +23,8 @@ import {
   RESULT_LABELS,
 } from '../lib/helm.js'
 import EmptyState from './ui/EmptyState.jsx'
+import AnimatedNumber from './ui/AnimatedNumber.jsx'
+import { riseIn, rowItem, staggerContainer, staggerItem } from '../lib/motion.js'
 import TrendChart from './TrendChart.jsx'
 
 const RANGES = [7, 30]
@@ -36,16 +39,18 @@ const KPI = [
 
 function Kpi({ label, value, hint, icon: Icon, tone = '' }) {
   return (
-    <div className={`stat${tone ? ` stat--${tone}` : ''}`}>
+    <motion.div variants={staggerItem} className={`stat${tone ? ` stat--${tone}` : ''}`}>
       <div className="stat__head">
         <span className="stat__icon" aria-hidden="true">
           <Icon className="icon" />
         </span>
         <span className="stat__label">{label}</span>
       </div>
-      <span className="stat__value">{value ?? '-'}</span>
+      <span className="stat__value">
+        <AnimatedNumber value={value} />
+      </span>
       {hint ? <span className="stat__hint">{hint}</span> : null}
-    </div>
+    </motion.div>
   )
 }
 
@@ -121,7 +126,7 @@ function OverviewTab({ snapshot, refreshKey, onOpenData }) {
           ))}
         </div>
       ) : (
-        <div className="stats stats--kpi">
+        <motion.div className="stats stats--kpi" variants={staggerContainer} initial="initial" animate="animate">
           {KPI.map((item) => (
             <Kpi
               key={item.key}
@@ -132,7 +137,7 @@ function OverviewTab({ snapshot, refreshKey, onOpenData }) {
               tone={item.tone}
             />
           ))}
-        </div>
+        </motion.div>
       )}
 
       <div className="overview-grid">
@@ -185,11 +190,11 @@ function OverviewTab({ snapshot, refreshKey, onOpenData }) {
 
           <h3 className="panel__subtitle">Pemindaian terakhir</h3>
           {lastScan ? (
-            <div className="scan-card">
+            <motion.div key={lastScan.time} className="scan-card" {...riseIn}>
               <span className={RESULT_BADGE[lastScan.hasil]}>{RESULT_LABELS[lastScan.hasil]}</span>
               <p className="epc">{lastScan.epc}</p>
               <span className="monitor-status__meta">{formatTime(lastScan.time)}</span>
-            </div>
+            </motion.div>
           ) : (
             <p className="panel__hint">Belum ada pemindaian sejak backend dinyalakan.</p>
           )}
@@ -235,7 +240,7 @@ function OverviewTab({ snapshot, refreshKey, onOpenData }) {
                 </tr>
               ) : (
                 logs.map((item) => (
-                  <tr key={item.id}>
+                  <motion.tr key={item.id} {...rowItem}>
                     <td className="table__mono">{formatTime(item.createdAt)}</td>
                     <td>{MODE_LABELS[item.mode]}</td>
                     <td className="table__mono">{item.epc}</td>
@@ -243,7 +248,7 @@ function OverviewTab({ snapshot, refreshKey, onOpenData }) {
                       <span className={RESULT_BADGE[item.hasil]}>{RESULT_LABELS[item.hasil]}</span>
                     </td>
                     <td>{item.keterangan}</td>
-                  </tr>
+                  </motion.tr>
                 ))
               )}
             </tbody>

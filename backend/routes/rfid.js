@@ -4,6 +4,7 @@ import { fail } from '../lib/errors.js'
 import { publishCommand } from '../lib/mqttBridge.js'
 import {
   applyControl,
+  applyScanSession,
   buildSnapshot,
   RECORD_MODES,
   resetStats,
@@ -91,6 +92,30 @@ router.post('/control', (request, response) => {
     single: snapshot.singlePending,
     seq: snapshot.commandSeq,
     message: result.message,
+  })
+})
+
+// Satu klik dari halaman pemindaian: mode pencatatan dan perintah scan
+// dikirim sekaligus agar perangkat tidak memakai mode lama.
+router.post('/scan', (request, response) => {
+  const result = applyScanSession(request.body?.mode, request.body?.action)
+
+  if (!result.ok) {
+    return fail(response, result.status, result.message)
+  }
+
+  publishCommand()
+
+  const snapshot = buildSnapshot()
+
+  response.json({
+    status: 'ok',
+    data: {
+      recordMode: snapshot.recordMode,
+      scanMode: snapshot.scanMode,
+      singlePending: snapshot.singlePending,
+      commandSeq: snapshot.commandSeq,
+    },
   })
 })
 

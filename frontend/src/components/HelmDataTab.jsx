@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowUpRight,
   Boxes,
@@ -25,6 +26,8 @@ import {
 } from '../lib/helm.js'
 import ConfirmDialog from './ui/ConfirmDialog.jsx'
 import EmptyState from './ui/EmptyState.jsx'
+import StatCard from './ui/StatCard.jsx'
+import { rowItem, staggerContainer } from '../lib/motion.js'
 import { useToast } from './ui/toastContext.js'
 
 const STATS = [
@@ -38,20 +41,6 @@ const STATS = [
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4]
 const SKELETON_CELLS = [0, 1, 2, 3, 4, 5, 6, 7]
-
-function Stat({ label, value, icon: Icon, tone = '' }) {
-  return (
-    <div className={`stat${tone ? ` stat--${tone}` : ''}`}>
-      <div className="stat__head">
-        <span className="stat__icon" aria-hidden="true">
-          <Icon className="icon" />
-        </span>
-        <span className="stat__label">{label}</span>
-      </div>
-      <span className="stat__value">{value ?? '-'}</span>
-    </div>
-  )
-}
 
 function loadAll(status, query) {
   return Promise.all([fetchSummary(), fetchHelm({ status, q: query.trim() }), fetchScanLog(50)])
@@ -122,9 +111,9 @@ function HelmDataTab({ refreshKey }) {
     <>
       <section className="panel">
         <h2 className="panel__title">Ringkasan produksi</h2>
-        <div className="stats">
+        <motion.div className="stats" variants={staggerContainer} initial="initial" animate="animate">
           {STATS.map((item) => (
-            <Stat
+            <StatCard
               key={item.key}
               label={item.label}
               value={summary?.[item.key]}
@@ -132,7 +121,7 @@ function HelmDataTab({ refreshKey }) {
               tone={item.tone}
             />
           ))}
-        </div>
+        </motion.div>
       </section>
 
       <section className="panel">
@@ -231,31 +220,33 @@ function HelmDataTab({ refreshKey }) {
                   </td>
                 </tr>
               ) : (
-                rows.map((item, index) => (
-                  <tr key={item.id}>
-                    <td>{index + 1}</td>
-                    <td className="table__mono">{item.epc}</td>
-                    <td>{item.warna?.nama}</td>
-                    <td>{item.varian?.nama}</td>
-                    <td>
-                      <span className={STATUS_BADGE[item.status]}>{STATUS_LABELS[item.status]}</span>
-                    </td>
-                    <td>{formatTime(item.finishGoodAt)}</td>
-                    <td>{formatTime(item.keluarAt)}</td>
-                    <td>
-                      {item.status === 'terdaftar' ? (
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => setPendingDelete(item)}
-                        >
-                          <Trash2 className="icon icon--sm" aria-hidden="true" />
-                          Hapus
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))
+                <AnimatePresence initial={false}>
+                  {rows.map((item, index) => (
+                    <motion.tr key={item.id} {...rowItem}>
+                      <td>{index + 1}</td>
+                      <td className="table__mono">{item.epc}</td>
+                      <td>{item.warna?.nama}</td>
+                      <td>{item.varian?.nama}</td>
+                      <td>
+                        <span className={STATUS_BADGE[item.status]}>{STATUS_LABELS[item.status]}</span>
+                      </td>
+                      <td>{formatTime(item.finishGoodAt)}</td>
+                      <td>{formatTime(item.keluarAt)}</td>
+                      <td>
+                        {item.status === 'terdaftar' ? (
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => setPendingDelete(item)}
+                          >
+                            <Trash2 className="icon icon--sm" aria-hidden="true" />
+                            Hapus
+                          </button>
+                        ) : null}
+                      </td>
+                    </motion.tr>
+                  ))}
+                </AnimatePresence>
               )}
             </tbody>
           </table>
@@ -290,7 +281,7 @@ function HelmDataTab({ refreshKey }) {
                 </tr>
               ) : (
                 logs.map((item) => (
-                  <tr key={item.id}>
+                  <motion.tr key={item.id} {...rowItem}>
                     <td className="table__mono">{formatTime(item.createdAt)}</td>
                     <td>{MODE_LABELS[item.mode]}</td>
                     <td className="table__mono">{item.epc}</td>
@@ -298,7 +289,7 @@ function HelmDataTab({ refreshKey }) {
                       <span className={RESULT_BADGE[item.hasil]}>{RESULT_LABELS[item.hasil]}</span>
                     </td>
                     <td>{item.keterangan}</td>
-                  </tr>
+                  </motion.tr>
                 ))
               )}
             </tbody>

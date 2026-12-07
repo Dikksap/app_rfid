@@ -71,6 +71,7 @@ Buka URL yang ditampilkan Vite (biasanya `http://localhost:5173`). Frontend mema
 - `GET /api/rfid/data` — snapshot monitoring RFID terbaru
 - `GET /api/rfid/events?token=<jwt>` — stream SSE snapshot RFID (dipakai dashboard)
 - `POST /api/rfid/control` — kirim perintah scan `{ "mode": "single" | "multi" | "idle" }`
+- `POST /api/rfid/scan` — satu klik dari halaman pemindaian: set mode pencatatan sekaligus kirim perintah `{ "mode": "registrasi" | "finish_good" | "muat", "action": "single" | "multi" | "idle" }`
 - `POST /api/rfid/mode` — pilih mode pencatatan `{ "mode": "registrasi" | "finish_good" | "muat" | null }`
 - `POST /api/rfid/reset` — bersihkan statistik pembacaan RFID
 - `/api/helm` — `GET` daftar (filter `status`, cari `q`), `GET /summary`, `POST` registrasi `{ epc, warna_id, varian_id }`, `PATCH /:id`, `DELETE /:id` (hanya status terdaftar)
@@ -93,11 +94,21 @@ ESP32 mengirim data ke broker `mqtt` di port `1883` (host), lalu backend berlang
 
 Konfigurasi broker ada di `mqtt/mosquitto.conf` (anonim, tanpa persistence). Backend terhubung lewat env `MQTT_URL` (`mqtt://mqtt:1883` di Compose, `mqtt://127.0.0.1:1883` tanpa Docker) dan `MQTT_TOPIC_BASE` (default `rsv/rfid`).
 
-Statistik tag unik, riwayat pembacaan, dan status kontrol scan disimpan di memori proses backend, sehingga hilang saat backend restart. IP perangkat diambil dari field `ip` pada payload telemetry; bila perangkat tidak mengirimkannya dashboard menampilkan `-`.
+Statistik tag unik, riwayat pembacaan, dan status kontrol scan disimpan di memori proses backend, sehingga hilang saat backend restart. IP perangkat diambil dari field `ip` pada payload telemetry; bila perangkat tidak mengirimkannya halaman **Daftar device** menampilkan `-`. Hasil pencatatan pada sesi berjalan (`sessionScans`, maksimal 50) ikut dikirim lewat snapshot agar halaman pemindaian bisa menampilkannya.
 
 ## Pencatatan helm
 
-Satu reader dipakai bergantian. Pilih mode di tab **Pemindaian** dashboard sebelum memindai:
+Satu reader dipakai bergantian. Setiap mode punya halaman sendiri di sidebar:
+
+| Halaman | Mode | Tipe scan |
+| --- | --- | --- |
+| **Registrasi** (`/pindai/registrasi`) | `registrasi` | single scan — satu klik, satu tag |
+| **Finish good** (`/pindai/finish-good`) | `finish_good` | multi scan — satu klik mulai, satu klik berhenti |
+| **Muat** (`/pindai/muat`) | `muat` | multi scan — satu klik mulai, satu klik berhenti |
+
+Halaman pemindaian hanya menampilkan tombol pindai dan hasil pencatatan (EPC, warna/varian, status, keterangan, waktu). Statistik perangkat (total RFID read, tag unik, EPC duplikat, IP ESP32, broker) dan kontrol manual scan ada di halaman **Daftar device** (`/device`).
+
+Aturan proses per mode:
 
 | Mode | Tag belum terdaftar | `terdaftar` | `finish_good` | `keluar` |
 | --- | --- | --- | --- | --- |
@@ -105,7 +116,7 @@ Satu reader dipakai bergantian. Pilih mode di tab **Pemindaian** dashboard sebel
 | Finish good | ditolak | → `finish_good` + waktu | diabaikan | ditolak |
 | Muat | ditolak | ditolak | → `keluar` + waktu | diabaikan |
 
-Setiap hasil (diterima/ditolak/diabaikan) dicatat di tabel `scan_log`. Perubahan status memakai update bersyarat sehingga satu helm hanya tercatat sekali. Tanpa mode aktif, tag yang terbaca tidak diproses. Mode disimpan di memori backend dan kembali kosong saat backend restart. Isi master warna dan varian di tab **Master data** sebelum registrasi.
+Setiap hasil (diterima/ditolak/diabaikan) dicatat di tabel `scan_log`. Perubahan status memakai update bersyarat sehingga satu helm hanya tercatat sekali. Tanpa mode aktif, tag yang terbaca tidak diproses. Mode disimpan di memori backend dan kembali kosong saat backend restart. Isi master warna dan varian di halaman **Master data** sebelum registrasi.
 
 ## Database dan migrasi
 

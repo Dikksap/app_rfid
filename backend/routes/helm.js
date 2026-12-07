@@ -104,6 +104,69 @@ router.get('/summary', async (request, response) => {
   }
 })
 
+// Resume per produk (warna + varian): semua kombinasi master ikut tampil
+// walau belum punya helm, sehingga produk tanpa produksi tetap terlihat.
+router.get('/resume', async (request, response) => {
+  try {
+    const [warnas, varians, grouped] = await Promise.all([
+      Warna.findAll({ attributes: ['id', 'nama'], order: [['nama', 'ASC']], raw: true }),
+      Varian.findAll({ attributes: ['id', 'nama'], order: [['nama', 'ASC']], raw: true }),
+      Helm.count({ group: ['warnaId', 'varianId', 'status'] }),
+    ])
+
+    const perProduk = new Map()
+
+    for (const warna of warnas) {
+      for (const varian of varians) {
+        perProduk.set(`${warna.id}:${varian.id}`, {
+          warnaId: warna.id,
+          varianId: varian.id,
+          warna: warna.nama,
+          varian: varian.nama,
+          total: 0,
+          terdaftar: 0,
+          finishGood: 0,
+          keluar: 0,
+        })
+      }
+    }
+
+    for (const item of grouped) {
+      const row = perProduk.get(`${item.warnaId}:${item.varianId}`)
+
+      if (!row) {
+        continue
+      }
+
+      const jumlah = Number(item.count)
+
+      row.total += jumlah
+
+      if (item.status === 'finish_good') {
+        row.finishGood += jumlah
+      } else if (item.status === 'keluar') {
+        row.keluar += jumlah
+      } else {
+        row.terdaftar += jumlah
+      }
+    }
+
+    const items = [...perProduk.values()].sort(
+      (a, b) =>
+        b.total - a.total ||
+        a.warna.localeCompare(b.warna) ||
+        a.varian.localeCompare(b.varian),
+    )
+
+    response.json({
+      status: 'ok',
+      data: { total: items.reduce((sum, item) => sum + item.total, 0), items },
+    })
+  } catch (error) {
+    failFromError(response, error)
+  }
+})
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 function readIntParam(raw, fallback, min, max) {

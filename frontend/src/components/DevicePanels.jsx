@@ -1,5 +1,5 @@
 import { Radio } from 'lucide-react'
-import { formatTime } from '../lib/helm.js'
+import { formatTime, MODE_LABELS } from '../lib/helm.js'
 import EmptyState from './ui/EmptyState.jsx'
 import MonitorStats from './MonitorStats.jsx'
 import MonitorTables from './MonitorTables.jsx'
@@ -49,6 +49,10 @@ function DevicePanels({ snapshot, busy, onControl, onReset }) {
 
         <dl className="info-list">
           <InfoRow label="Device" value={snapshot.device} />
+          <InfoRow
+            label="Mode pencatatan"
+            value={snapshot.recordMode ? MODE_LABELS[snapshot.recordMode] : 'Belum dipilih'}
+          />
           <InfoRow label="Terakhir terhubung" value={formatTime(snapshot.lastSeen)} />
         </dl>
 

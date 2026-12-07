@@ -1,4 +1,6 @@
 import { Activity, HardHat, Radio, Wifi } from 'lucide-react'
+import { motion } from 'motion/react'
+import { riseIn, staggerContainer, staggerItem } from '../lib/motion.js'
 
 const POINTS = [
   { icon: Radio, title: 'Gerbang UHF', hint: 'Tag EPC dibaca langsung dari gerbang di lini produksi.' },
@@ -23,21 +25,21 @@ function AuthLayout({ eyebrow, title, intro, children, footer }) {
           <p>Kelola registrasi, finish good, dan pemuatan helm langsung dari gerbang UHF di lantai produksi.</p>
         </div>
 
-        <ul className="auth__points">
+        <motion.ul className="auth__points" variants={staggerContainer} initial="initial" animate="animate">
           {POINTS.map(({ icon: Icon, title: pointTitle, hint }) => (
-            <li key={pointTitle} className="auth__point">
+            <motion.li key={pointTitle} className="auth__point" variants={staggerItem}>
               <Icon className="icon" aria-hidden="true" />
               <div className="auth__point-text">
                 <strong>{pointTitle}</strong>
                 <span className="auth__point-hint">{hint}</span>
               </div>
-            </li>
+            </motion.li>
           ))}
-        </ul>
+        </motion.ul>
       </aside>
 
       <main className="auth__main">
-        <div className="auth__card">
+        <motion.div className="auth__card" {...riseIn}>
           <section className="card">
             <p className="eyebrow">{eyebrow}</p>
             <h1>{title}</h1>
@@ -46,7 +48,7 @@ function AuthLayout({ eyebrow, title, intro, children, footer }) {
           </section>
 
           {footer ? <p className="auth__foot">{footer}</p> : null}
-        </div>
+        </motion.div>
       </main>
     </div>
   )

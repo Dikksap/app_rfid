@@ -8,8 +8,9 @@ export function sendControl(mode) {
   return apiRequest('/rfid/control', { method: 'POST', body: { mode } })
 }
 
-export function setRecordMode(mode) {
-  return apiRequest('/rfid/mode', { method: 'POST', body: { mode } })
+// Satu permintaan untuk halaman pemindaian: mode pencatatan + aksi scan
+export function startScanSession(mode, action) {
+  return apiRequest('/rfid/scan', { method: 'POST', body: { mode, action } })
 }
 
 export function resetStats() {

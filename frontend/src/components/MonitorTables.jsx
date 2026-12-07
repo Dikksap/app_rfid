@@ -1,5 +1,7 @@
 import { ScanLine } from 'lucide-react'
+import { motion } from 'motion/react'
 import { formatTime } from '../lib/helm.js'
+import { rowItem } from '../lib/motion.js'
 import EmptyState from './ui/EmptyState.jsx'
 
 function MonitorTables({ tags, activities }) {
@@ -33,13 +35,13 @@ function MonitorTables({ tags, activities }) {
                 </tr>
               ) : (
                 tags.map((item, index) => (
-                  <tr key={item.rfid}>
+                  <motion.tr key={item.rfid} {...rowItem}>
                     <td>{index + 1}</td>
                     <td className="table__mono">{item.rfid}</td>
                     <td>{item.count}</td>
                     <td>{item.rssi || '-'}</td>
                     <td>{formatTime(item.lastSeen)}</td>
-                  </tr>
+                  </motion.tr>
                 ))
               )}
             </tbody>
@@ -74,12 +76,12 @@ function MonitorTables({ tags, activities }) {
                 </tr>
               ) : (
                 activities.map((item, index) => (
-                  <tr key={`${item.rfid}-${item.time}-${index}`}>
+                  <motion.tr key={`${item.rfid}-${item.time}-${index}`} {...rowItem}>
                     <td>{index + 1}</td>
                     <td className="table__mono">{item.rfid}</td>
                     <td>{item.rssi || '-'}</td>
                     <td>{formatTime(item.time)}</td>
-                  </tr>
+                  </motion.tr>
                 ))
               )}
             </tbody>

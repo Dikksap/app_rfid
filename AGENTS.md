@@ -28,7 +28,7 @@ Tidak ada TypeScript, tidak ada CI, tidak ada Dockerfile produksi, tidak ada tes
 
 Alur request: browser → Vite `:5173` → proxy `/api` → Express `:3000` → Sequelize → MariaDB (service `db`).
 
-Alur RFID: ESP32 → broker `mqtt` `:1883` → `backend/lib/mqttBridge.js` → state memori `backend/lib/rfidStore.js` → SSE `/api/rfid/events` → `DashboardPage`.
+Alur RFID: ESP32 → broker `mqtt` `:1883` → `backend/lib/mqttBridge.js` → state memori `backend/lib/rfidStore.js` → SSE `/api/rfid/events` → `RfidProvider` → halaman React.
 
 ---
 
@@ -46,17 +46,17 @@ Alur RFID: ESP32 → broker `mqtt` `:1883` → `backend/lib/mqttBridge.js` → s
 | `backend/lib/errors.js` | Helper `fail` / `failFromError` (400/401/409/503) | Mengubah bentuk respons error |
 | `backend/lib/mqttBridge.js` | Klien MQTT: subscribe telemetry/status, publish perintah scan | Mengubah topik / protokol perangkat |
 | `backend/lib/rfidStore.js` | State RFID di memori: tag unik, dedupe, aktivitas, kontrol scan | Mengubah logika pembacaan RFID |
-| `backend/routes/rfid.js` | Router `/api/rfid` (`data`, `events` SSE, `control`, `mode`, `reset`) | Menambah endpoint RFID |
+| `backend/routes/rfid.js` | Router `/api/rfid` (`data`, `events` SSE, `control`, `scan`, `mode`, `reset`) | Menambah endpoint RFID |
 | `backend/lib/auth.js` | Middleware `requireAuth` (JWT Bearer atau `?token=`) | Mengubah aturan akses |
 | `backend/lib/helmService.js` | `processScan`: aturan tiga mode pencatatan helm + `scan_log` | Mengubah alur registrasi/finish good/muat |
 | `backend/routes/helm.js` | Router `/api/helm` (daftar, summary, trend harian, registrasi, ubah, hapus) | Menambah endpoint data helm |
 | `backend/routes/master.js` | Factory `createMasterRouter` untuk `/api/warna` dan `/api/varian` | Menambah tabel master |
 | `backend/routes/scanLog.js` | Router `GET /api/scan-log` | Mengubah tampilan log scan |
 | `mqtt/mosquitto.conf` | Konfigurasi broker mosquitto dev | Mengubah listener / auth broker |
-| `backend/.env.example` | Daftar env yang dibaca backend | Menambah env baru |
+| `backend/.env.example` | Daftar env yang dibaca backend | Menambah env bar
 | `backend/Dockerfile` | Image dev backend (`node:22-alpine`, `npm ci`) | Menambah tool sistem di image |
 | `frontend/vite.config.js` | Proxy `/api`, `host`, `strictPort`, polling watcher | Mengubah target proxy / port |
-| `frontend/src/` | Kode React; `App.jsx` = definisi route, `pages/` = Login/Register/Dashboard, `components/` = ringkasan (`OverviewTab`, `TrendChart`), panel mode, registrasi helm, data helm, master, perangkat RFID; `lib/` = sesi, `api.js` (fetch + Bearer), klien RFID & helm | Fitur UI |
+| `frontend/src/` | Kode React; `App.jsx` = definisi route + transisi halaman, `pages/` = Login/Register + satu halaman per menu (`OverviewPage`, `ScanPage`, `HelmDataPage`, `MasterDataPage`, `DevicePage`), `components/` = `AppShell` (sidebar + topbar), `RfidProvider` (snapshot SSE), panel pemindaian (`ScanResultCard`, `ScanSessionTable`, `HelmRegisterForm`), ringkasan (`OverviewTab`, `TrendChart`), data helm (`HelmDataTab`, `HelmResumeTab`), master, perangkat RFID (`DevicePanels`, `MonitorStats`, `MonitorTables`); `lib/` = sesi, `api.js` (fetch + Bearer), klien RFID & helm, preset animasi `motion.js` | Fitur UI |
 | `docker-compose.yml` | Service `db`, `backend`, `frontend` + volume | Menambah service / env / port |
 | `.env.example` (root) | Variabel yang dibaca Compose | Menambah variabel Compose |
 | `DESIGN.md` | Sistem desain HelmTrack RFID (token warna, tipografi, spasi, radius, motion, voice) | Mengubah tampilan frontend |
@@ -448,12 +448,12 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 ### [K-022] Monitoring RFID: /api/rfid + SSE ke dashboard
 
 - **Status**: aktif
-- **Diverifikasi**: 2026-12-05
+- **Diverifikasi**: 2026-12-07
 - **Topik**: runtime
-- **Path**: `backend/routes/rfid.js`, `backend/lib/rfidStore.js`, `frontend/src/pages/DashboardPage.jsx`
-- **Isi**: Seluruh router memakai `requireAuth` (K-026); `POST /mode` mengatur mode pencatatan helm (K-025). Isi `server.js` lama dipecah menjadi `backend/lib/mqttBridge.js` (subscribe `<base>/+/telemetry` dan `<base>/+/status`, publish `<base>/<device>/cmd` retained QoS 1), `backend/lib/rfidStore.js` (state memori tanpa tabel; hilang saat restart), dan `backend/routes/rfid.js` yang dipasang di `/api/rfid` dengan `GET /data`, `GET /events` (SSE, ping 20 detik), `POST /control` (`mode` single/multi/idle; 400 mode tak dikenal, 409 single saat multi), dan `POST /reset`. EPC di-uppercase dan dedupe per EPC dalam jendela 10 detik. `DashboardPage` mengambil snapshot lewat `frontend/src/lib/rfid.js` lalu mengikuti `EventSource('/api/rfid/events?token=...')`. `shutdown()` di `backend/app.js` memanggil `server.closeAllConnections()` karena stream SSE yang terbuka membuat restart `node --watch` menggantung.
-- **Verifikasi**: `docker compose exec mqtt mosquitto_pub -t rsv/rfid/esp1/telemetry -m '{"rfid":"E200ABC"}'` lalu `curl -s localhost:3000/api/rfid/data -H "Authorization: Bearer $TOKEN"` menampilkan tag `E200ABC`.
-- **Perubahan terakhir**: 2026-12-05 — router di-guard login, `POST /mode` ditambahkan, dan perbaikan shutdown SSE.
+- **Path**: `backend/routes/rfid.js`, `backend/lib/rfidStore.js`, `frontend/src/components/RfidProvider.jsx`
+- **Isi**: Seluruh router memakai `requireAuth` (K-026); `POST /mode` mengatur mode pencatatan helm (K-025). Isi `server.js` lama dipecah menjadi `backend/lib/mqttBridge.js` (subscribe `<base>/+/telemetry` dan `<base>/+/status`, publish `<base>/<device>/cmd` retained QoS 1), `backend/lib/rfidStore.js` (state memori tanpa tabel; hilang saat restart), dan `backend/routes/rfid.js` yang dipasang di `/api/rfid` dengan `GET /data`, `GET /events` (SSE, ping 20 detik), `POST /control` (`mode` single/multi/idle; 400 mode tak dikenal, 409 single saat multi), `POST /scan` (body `{ mode, action }`), dan `POST /reset`. `POST /scan` memanggil `applyScanSession` yang menyimpan mode pencatatan lalu mengirim perintah scan dalam satu permintaan, mengosongkan `sessionScans` dan jendela dedupe saat sesi dimulai; snapshot memuat `sessionScans` (maksimal 50 hasil terbaru). EPC di-uppercase dan dedupe per EPC dalam jendela 10 detik. `RfidProvider` mengambil snapshot lewat `frontend/src/lib/rfid.js` lalu mengikuti `EventSource('/api/rfid/events?token=...')`; `shutdown()` di `backend/app.js` memanggil `server.closeAllConnections()` karena stream SSE yang terbuka membuat restart `node --watch` menggantung.
+- **Verifikasi**: `curl -s -X POST localhost:3000/api/rfid/scan -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"mode":"registrasi","action":"single"}'` membalas `singlePending: true`;`docker compose exec mqtt mosquitto_pub -t rsv/rfid/esp1/telemetry -m '{"rfid":"E200ABC"}'` lalu `curl -s localhost:3000/api/rfid/data -H "Authorization: Bearer $TOKEN"` menampilkan tag `E200ABC` di `sessionScans`.
+- **Perubahan terakhir**: 2026-12-07 — `POST /scan` dan `sessionScans` ditambahkan; konsumen SSE pindah dari `DashboardPage` ke `RfidProvider` (lihat K-030).
 
 ---
 
@@ -485,8 +485,8 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 - **Diverifikasi**: 2026-12-05
 - **Topik**: runtime
 - **Path**: `backend/lib/helmService.js`, `backend/lib/rfidStore.js`, `backend/lib/mqttBridge.js`
-- **Isi**: `handleTelemetry` di `rfidStore.js` mengembalikan `{ epc, deviceId }` hanya untuk pembacaan yang lolos dedupe 10 detik, lalu `mqttBridge.js` memanggil `processScan`. Mode (`registrasi`/`finish_good`/`muat`) disimpan di memori lewat `setRecordMode`, yang juga mengosongkan jendela dedupe; tanpa mode, scan ditolak tanpa ditulis ke DB. Registrasi EPC baru mengisi `pendingEpc` hingga `POST /api/helm` menyimpannya; finish good dan muat memakai `Helm.update` bersyarat `where: { status }` sehingga pembacaan ulang menjadi `diabaikan`. Setiap hasil ditulis ke `scan_log` dan dikirim ke dashboard sebagai `lastScan` di snapshot SSE.
-- **Verifikasi**: pilih mode `finish_good` lewat `POST /api/rfid/mode`, publish EPC terdaftar dua kali (berselang >10 detik) → `GET /api/scan-log` berisi `diterima` lalu `diabaikan`.
+- **Isi**: `handleTelemetry` di `rfidStore.js` mengembalikan `{ epc, deviceId }` hanya untuk pembacaan yang lolos dedupe 10 detik, lalu `mqttBridge.js` memanggil `processScan`. Mode (`registrasi`/`finish_good`/`muat`) disimpan di memori lewat `setRecordMode`, yang juga mengosongkan jendela dedupe; tanpa mode, scan ditolak tanpa ditulis ke DB. Registrasi EPC baru mengisi `pendingEpc` hingga `POST /api/helm` menyimpannya; finish good dan muat memakai `Helm.update` bersyarat `where: { status }` sehingga pembacaan ulang menjadi `diabaikan`. Setiap hasil ditulis ke `scan_log` dan dikirim ke dashboard sebagai `lastScan` sekaligus ditambahkan ke `sessionScans` di snapshot SSE.
+- **Verifikasi**: pilih mode `finish_good` lewat `POST /api/rfid/scan` (`{"mode":"finish_good","action":"multi"}`), publish EPC terdaftar dua kali (berselang >10 detik) → `GET /api/scan-log` berisi `diterima` lalu `diabaikan`.
 
 ---
 
@@ -506,10 +506,10 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 - **Status**: aktif
 - **Diverifikasi**: 2026-12-07
 - **Topik**: struktur
-- **Path**: `frontend/src/index.css`, `frontend/src/App.css`, `frontend/src/pages/DashboardPage.jsx`
-- **Isi**: Token palet light `DESIGN.md` (warna, font, spasi, radius, motion) didefinisikan sebagai CSS variable `--color-*`, `--font-*`, `--space-*`, `--radius-*`, `--motion-*` di `:root` `frontend/src/index.css`, dan `App.css` hanya memakai variable tersebut. Font Outfit, Geist, dan Geist Mono dimuat dari Google Fonts lewat `<link>` di `frontend/index.html`, sehingga tanpa internet browser memakai font fallback sistem. `DashboardPage` memakai app shell: sidebar `.sidebar` 240px yang dapat di-collapse menjadi rail 76px (`--sidebar-width-collapsed`) lewat state `navCollapsed` dan disimpan di localStorage kunci `helmtrack_nav_collapsed`; pada viewport <=960px sidebar tetap drawer dengan state `navOpen`, dan tombol menu topbar memilih aksi sesuai breakpoint. Konten `.shell__content` selebar viewport tanpa `max-width` dengan padding `clamp()`, memakai grid `scan-grid`/`master-grid` untuk tab Pemindaian dan Master data. Menu default adalah Ringkasan (`frontend/src/components/OverviewTab.jsx`, lihat K-028). `formatTime` di `frontend/src/lib/helm.js` menghasilkan format 24 jam `dd/MM/yyyy HH:mm:ss WIB` (zona `Asia/Jakarta`). Folder `components/` yang disebut `DESIGN.md` tidak ada di repo.
-- **Verifikasi**: `grep -n "\-\-color-primary:" frontend/src/index.css` dan `grep -n "shell--nav-collapsed" frontend/src/App.css frontend/src/pages/DashboardPage.jsx` dan `docker compose exec frontend npm run lint && docker compose exec frontend npm run build`.
-- **Perubahan terakhir**: 2026-12-07 — sidebar dibuat collapsible (rail 76px, state persisten) dan konten dashboard dibuat selebar viewport.
+- **Path**: `frontend/src/index.css`, `frontend/src/App.css`, `frontend/src/components/AppShell.jsx`
+- **Isi**: Token palet light `DESIGN.md` (warna, font, spasi, radius, motion) didefinisikan sebagai CSS variable `--color-*`, `--font-*`, `--space-*`, `--radius-*`, `--motion-*` di `:root` `frontend/src/index.css`, dan `App.css` hanya memakai variable tersebut. Font Outfit, Geist, dan Geist Mono dimuat dari Google Fonts lewat `<link>` di `frontend/index.html`, sehingga tanpa internet browser memakai font fallback sistem. `AppShell` (`frontend/src/components/AppShell.jsx`) memakai app shell: sidebar `.sidebar` 240px yang dapat di-collapse menjadi rail 76px (`--sidebar-width-collapsed`) lewat state `navCollapsed` dan disimpan di localStorage kunci `helmtrack_nav_collapsed`; pada viewport <=960px sidebar tetap drawer dengan state `navOpen`, dan tombol menu topbar memilih aksi sesuai breakpoint. Konten `.shell__content` selebar viewport tanpa `max-width` dengan padding `clamp()`, memakai grid `scan-grid`/`master-grid` untuk halaman pemindaian dan master data. Navigasi berupa route (`NavLink`) dengan menu default Ringkasan di `/dashboard` (`OverviewPage` → `OverviewTab`, lihat K-028 dan K-030). `formatTime` di `frontend/src/lib/helm.js` menghasilkan format 24 jam `dd/MM/yyyy HH:mm:ss WIB` (zona `Asia/Jakarta`). Folder `components/` yang disebut `DESIGN.md` tidak ada di repo.
+- **Verifikasi**: `grep -n "\-\-color-primary:" frontend/src/index.css` dan `grep -n "shell--nav-collapsed" frontend/src/App.css frontend/src/components/AppShell.jsx` dan `docker compose exec frontend npm run lint && docker compose exec frontend npm run build`.
+- **Perubahan terakhir**: 2026-12-07 — sidebar dibuat collapsible (rail 76px, state persisten), konten selebar viewport, dan `DashboardPage` diganti `AppShell` berbasis route.
 
 ---
 
@@ -521,6 +521,40 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 - **Path**: `backend/routes/helm.js`, `frontend/src/components/OverviewTab.jsx`, `frontend/src/components/TrendChart.jsx`
 - **Isi**: `GET /api/helm/trend?hari=<1-90>&offset=<menit>` (default 7 dan 0, di luar rentang → 400) menghitung jumlah `finish_good_at` dan `keluar_at` per tanggal lokal klien lewat `DATE(DATE_ADD(kolom, INTERVAL offset MINUTE))`, mengisi hari kosong dengan 0, dan membalas `{ hari, items: [{ tanggal, finishGood, keluar }] }`. Klien mengirim `offset` = `-getTimezoneOffset()` dari `fetchTrend` di `frontend/src/lib/helm.js`. `OverviewTab` menampilkan KPI (`/api/helm/summary`), grafik `TrendChart` (SVG tanpa dependency, warna `--chart-finish-good` `#29a195` dan `--chart-keluar` `#0069de` yang lolos validator palet dataviz), status live dari snapshot SSE, dan 10 log terakhir; semua dimuat ulang saat `lastScan.time` berubah.
 - **Verifikasi**: `curl -s "localhost:3000/api/helm/trend?hari=7&offset=420" -H "Authorization: Bearer $TOKEN"` menghasilkan 7 item; `hari=0` → 400; tanpa token → 401.
+
+---
+
+### [K-029] Animasi frontend memakai paket motion
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-07
+- **Topik**: runtime
+- **Path**: `frontend/src/lib/motion.js`, `frontend/src/App.jsx`, `frontend/src/components/AppShell.jsx`, `frontend/package.json`
+- **Isi**: `motion` ^15.0.1 adalah satu-satunya library animasi frontend dan diimpor dari subpath `motion/react`. Preset bersama (durasi 100/150/200ms sesuai `DESIGN.md`, easing `cubic-bezier(0.2, 0, 0, 1)`) ada di `frontend/src/lib/motion.js`. Transisi halaman auth dipasang di `App.jsx` dengan `AnimatePresence mode="wait"` berkunci pathname auth atau `'app'` agar shell tidak diremount; transisi konten antar-route di dalam shell memakai `motion.div` berkunci `location.pathname` dengan kelas `.tab-pane` di `AppShell`; dialog konfirmasi dan toast memakai `AnimatePresence` agar animasi keluar berjalan. `MotionConfig reducedMotion="user"` mematikan animasi transform saat pengguna meminta reduced motion, dan `App.css` tetap mematikan seluruh transition/animation lewat media query `prefers-reduced-motion`. Angka KPI memakai `frontend/src/components/ui/AnimatedNumber.jsx`.
+- **Verifikasi**: `grep -n '"motion"' frontend/package.json` dan `grep -rn "motion/react" frontend/src | wc -l` dan `docker compose exec frontend npm run build`.
+
+---
+
+### [K-030] Halaman pemindaian terpisah per mode + Daftar device
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-07
+- **Topik**: struktur
+- **Path**: `frontend/src/pages/ScanPage.jsx`, `frontend/src/components/AppShell.jsx`, `frontend/src/pages/DevicePage.jsx`
+- **Isi**: `AppShell` merender menu sebagai route: `/dashboard` (Ringkasan), `/pindai/registrasi`, `/pindai/finish-good`, `/pindai/muat`, `/data-helm`, `/master`, dan `/device` (Daftar device); `DashboardPage` dan `RecordModePanel` dihapus. `ScanPage` memetakan mode ke aksi scan — registrasi → `single`, finish_good/muat → `multi` — dan memanggil `startScanSession(mode, action)` (`POST /api/rfid/scan`) dalam satu klik; halaman operator hanya memuat tombol scan, `ScanResultCard`, `ScanSessionTable`, dan (khusus registrasi) `HelmRegisterForm`, tanpa statistik perangkat. Statistik pembacaan (total paket, total RFID read, tag unik, EPC duplikat, IP ESP32), kontrol manual single/multi/idle, dan reset statistik hanya ada di `/device` lewat `DevicePanels`/`MonitorStats`/`MonitorTables`.
+- **Verifikasi**: `grep -n "pindai/registrasi\|pindai/finish-good\|pindai/muat\|/device" frontend/src/App.jsx` dan `grep -rn "totalReads\|uniqueTagCount\|duplicateReads\|snapshot.ip" frontend/src/pages/ScanPage.jsx` (harus kosong) dan `docker compose exec frontend npm run build`.
+
+---
+
+### [K-031] Resume data helm per produk + tab di halaman data helm
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-07
+- **Topik**: runtime
+- **Path**: `backend/routes/helm.js`, `frontend/src/pages/HelmDataPage.jsx`, `frontend/src/components/HelmResumeTab.jsx`
+- **Isi**: `GET /api/helm/resume` (router `/api/helm`, wajib login seperti route helm lain) mengagregasi `Helm` per kombinasi warna × varian (`Helm.count({ group: ['warnaId', 'varianId', 'status'] })`); semua kombinasi `Warna` × `Varian` ikut tampil walau belum punya helm. Respons `{ total, items: [{ warnaId, varianId, warna, varian, total, terdaftar, finishGood, keluar }] }` diurutkan berdasarkan `total` menurun lalu `warna` dan `varian` menaik (`localeCompare`). `HelmDataPage` memiliki dua tab (`Data helm`, `Resume per produk`) dengan konten dianimasikan lewat `tabTransition`; `HelmResumeTab` memuat ulang data saat `lastScan.time` berubah lalu menampilkan kartu statistik bersama `frontend/src/components/ui/StatCard.jsx`, tabel kolom `Nama produk` berisi teks `warna varian`, serta bar komposisi status (`.resume-bar`). Tab resume menyaring baris tabel di sisi klien lewat pencarian gabungan nama produk dan filter status (`Semua status`, `Ada terdaftar`, `Ada finish good`, `Ada keluar` = produk dengan jumlah > 0 pada status itu); kartu statistik tetap menghitung seluruh data, `toolbar__meta` mengikuti baris yang tampil, dan tombol `Reset filter` muncul saat filter aktif. Menu `Kolom` (`<details className="column-menu">`) menyembunyikan atau menampilkan kolom `Total`, `Terdaftar`, `Finish good`, `Keluar`, dan `Komposisi`; kolom `Nama produk` selalu tampil, header/baris/skeleton/`colSpan` mengikuti kolom yang tampil, dan menu tertutup saat klik di luar atau menekan Esc.
+- **Verifikasi**: `curl -s localhost:3000/api/helm/resume -H "Authorization: Bearer $TOKEN"` membalas produk hasil perkalian jumlah `warna` × `varian` dengan field `warna` dan `varian`; tanpa token → 401; `docker compose exec frontend npm run lint && docker compose exec frontend npm run build`.
+- **Perubahan terakhir**: 2026-12-07 — kolom resume menjadi `Nama produk` (teks `warna varian` tanpa pemisah), agregasi per kombinasi warna × varian, dan menu `Kolom` untuk menyembunyikan kolom pengukuran.
 
 ---
 
@@ -551,3 +585,13 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 | 2026-12-07 | ADD | K-028: endpoint `GET /api/helm/trend` + menu Ringkasan (`OverviewTab`, `TrendChart`) |
 | 2026-12-07 | EDIT | K-027: menu Ringkasan menjadi tab default dashboard; peta file §2 diperbarui |
 | 2026-12-07 | EDIT | K-027: sidebar dapat di-collapse menjadi rail 76px (state `navCollapsed` persisten di localStorage) dan konten dashboard selebar viewport |
+| 2026-12-07 | ADD | K-029: paket `motion` dipakai untuk transisi halaman/tab, animasi list & dialog/toast, dan angka KPI; preset di `frontend/src/lib/motion.js` |
+| 2026-12-07 | EDIT | Peta file §2: `App.jsx` dan `lib/` menyebut transisi halaman serta preset animasi |
+| 2026-12-07 | ADD | K-030: halaman pemindaian terpisah per mode (`/pindai/registrasi` single scan, `/pindai/finish-good` & `/pindai/muat` multi scan) + halaman Daftar device |
+| 2026-12-07 | EDIT | K-022 & K-025 (`POST /api/rfid/scan` + `sessionScans`), K-027 & K-029 (`AppShell` berbasis route + `RfidProvider`); peta file §1–§2 diperbarui |
+| 2026-12-07 | ADD | K-031: endpoint `GET /api/helm/resume` dan tab Resume per varian di halaman data helm |
+| 2026-12-07 | EDIT | Peta file §2: komponen data helm menyebut `HelmDataTab` dan `HelmResumeTab` |
+| 2026-12-07 | EDIT | K-031: tab Resume per varian ditambah filter nama varian dan status (sisi klien) |
+| 2026-12-07 | EDIT | K-031: kolom resume menjadi `Nama produk` (`warna · varian`), agregasi diubah ke kombinasi warna × varian |
+| 2026-12-07 | EDIT | K-031: menu `Kolom` untuk menyembunyikan/menampilkan kolom pengukuran di resume |
+| 2026-12-07 | EDIT | K-031: pemisah titik pada `Nama produk` dihapus, teks warna dan varian disatukan |

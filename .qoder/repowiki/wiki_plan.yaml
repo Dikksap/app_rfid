@@ -1,0 +1,67 @@
+version: 1
+
+scope:
+  include: []
+  exclude:
+    - "**/node_modules/**"
+    - "**/dist/**"
+    - ".qoder/**"
+
+repowiki:
+  notes:
+    - text: >-
+        Kondisi saat ini: seluruh modul pemindaian berada di satu route /dashboard
+        (frontend/src/pages/DashboardPage.jsx) dengan empat tab (ringkasan, scan, data, master)
+        dan pemilih mode di frontend/src/components/RecordModePanel.jsx. Dokumentasikan kondisi ini
+        sebagai titik awal, bukan sebagai struktur akhir.
+    - text: >-
+        Target struktur yang harus didokumentasikan: modul pemindaian dipecah menjadi tiga halaman
+        terpisah, yaitu Pemindaian Registrasi, Pemindaian Finish good, dan Pemindaian Muat. Setiap
+        halaman menetapkan satu mode pencatatan lewat POST /api/rfid/mode dan tidak menampilkan
+        pemilih mode. Usulan penamaan rute (belum ada di kode): /pemindaian/registrasi,
+        /pemindaian/finish-good, dan /pemindaian/muat; tandai sebagai target, bukan perilaku yang
+        sudah berjalan.
+    - text: >-
+        Pemetaan jenis scan per mode: mode registrasi memakai single scan
+        (POST /api/rfid/control dengan mode single), sedangkan mode finish_good dan muat memakai
+        multi scan. Pemetaan ini menggantikan kontrol single/multi/idle manual di dashboard.
+    - text: >-
+        Halaman pemindaian diperuntukkan bagi operator: cukup satu tombol aksi "Pindai" untuk
+        memicu scan sesuai mode halaman, lalu tampilkan hasil pencatatan (EPC, warna/varian helm,
+        status helm, hasil diterima/ditolak/diabaikan, waktu). Halaman ini tidak memuat metrik
+        perangkat, IP ESP32, RSSI, PC, counter, maupun status broker.
+    - text: >-
+        Metrik perangkat dipindah ke halaman terpisah bernama Daftar device: total packet/read RFID,
+        jumlah tag unik, jumlah EPC duplikat, EPC terakhir dibaca, IP ESP32, device ID, status
+        online/offline, counter, dan status koneksi broker. Sumber datanya tetap snapshot
+        GET /api/rfid/data dan stream SSE /api/rfid/events yang sudah dibaca oleh
+        frontend/src/lib/rfid.js.
+    - text: >-
+        Kontrol gerbang manual (single/multi/idle lewat POST /api/rfid/control) dan reset statistik
+        (POST /api/rfid/reset) hanya tampil di halaman Daftar device untuk keperluan diagnosa, tidak
+        di halaman pemindaian operator.
+    - text: >-
+        Pemisahan halaman hanya terjadi di frontend. Aturan bisnis tiga mode pencatatan tetap berada
+        di backend/lib/helmService.js dan state mode tetap di memori backend/lib/rfidStore.js;
+        jangan menggambarkan tabel atau migrasi baru untuk kebutuhan ini.
+    - text: >-
+        Label mode, hasil scan, dan status helm dibaca dari frontend/src/lib/helm.js
+        (MODE_LABELS, RESULT_LABELS, STATUS_LABELS); gunakan istilah yang sama dan jangan mengarang
+        endpoint baru di luar /api/rfid, /api/helm, /api/scan-log.
+
+knowledgecard:
+  notes:
+    - text: >-
+        Pecah knowledge card modul pemindaian berdasarkan halaman, bukan berdasarkan tab: satu card
+        untuk Halaman pemindaian per mode, satu card untuk Halaman Daftar device, satu card untuk
+        kontrol scan dan state perangkat di backend. Jangan menumpuk ketiga mode pencatatan dalam
+        satu card.
+    - text: >-
+        Card halaman pemindaian mencatat kontraknya: satu halaman per mode pencatatan, mode dikirim
+        ke POST /api/rfid/mode saat halaman dibuka, tombol scan tunggal, dan pemetaan single scan
+        untuk registrasi serta multi scan untuk finish_good dan muat.
+    - text: >-
+        Card halaman Daftar device mencatat metrik yang ditampilkan (total read, tag unik, EPC
+        duplikat, IP ESP32, status broker) beserta sumbernya dari snapshot /api/rfid/data dan SSE
+        /api/rfid/events via frontend/src/lib/rfid.js, serta batasnya: data hilang saat backend
+        restart karena disimpan di memori.

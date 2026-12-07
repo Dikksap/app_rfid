@@ -1,11 +1,16 @@
 import { Play, RotateCcw, Square, Zap } from 'lucide-react'
+import { motion } from 'motion/react'
+import AnimatedNumber from './ui/AnimatedNumber.jsx'
+import { staggerContainer, staggerItem } from '../lib/motion.js'
 
 function Stat({ label, value, mono = false }) {
   return (
-    <div className="stat">
+    <motion.div variants={staggerItem} className="stat">
       <span className="stat__label">{label}</span>
-      <span className={`stat__value${mono ? ' stat__value--mono' : ''}`}>{value}</span>
-    </div>
+      <span className={`stat__value${mono ? ' stat__value--mono' : ''}`}>
+        <AnimatedNumber value={value} />
+      </span>
+    </motion.div>
   )
 }
 
@@ -39,13 +44,13 @@ function MonitorStats({ snapshot, busy, onControl, onReset }) {
         </span>
       </div>
 
-      <div className="stats">
+      <motion.div className="stats" variants={staggerContainer} initial="initial" animate="animate">
         <Stat label="Total paket" value={snapshot.totalPackets} />
         <Stat label="Total RFID read" value={snapshot.totalReads} />
         <Stat label="Tag unik" value={snapshot.uniqueTagCount} />
         <Stat label="EPC duplikat" value={snapshot.duplicateReads} />
         <Stat label="IP ESP32" value={snapshot.ip || '-'} mono />
-      </div>
+      </motion.div>
 
       <div className="monitor-actions">
         <button

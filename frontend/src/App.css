@@ -241,13 +241,15 @@ h1 {
   transition:
     background var(--motion-state),
     border-color var(--motion-state),
-    color var(--motion-state);
+    color var(--motion-state),
+    transform var(--motion-state);
 }
 
 .button:focus-visible,
 .tabs__button:focus-visible,
 .nav__item:focus-visible,
 .mode-card:focus-visible,
+.scan-button:focus-visible,
 .icon-button:focus-visible,
 .disclosure > summary:focus-visible,
 .link:focus-visible {
@@ -296,6 +298,13 @@ h1 {
 .button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.button:active:not(:disabled),
+.icon-button:active:not(:disabled),
+.tabs__button:active:not(:disabled),
+.mode-card:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 /* ---------- App shell ---------- */
@@ -351,6 +360,7 @@ h1 {
   font: inherit;
   font-weight: 500;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   transition:
     background var(--motion-state),
@@ -452,6 +462,12 @@ h1 {
   gap: var(--space-lg);
   width: 100%;
   padding: var(--space-lg) clamp(var(--space-md), 2.5vw, var(--space-xl));
+}
+
+/* Isi tab yang dianimasikan: jarak antar panel sama seperti shell__content. */
+.tab-pane {
+  display: grid;
+  gap: var(--space-lg);
 }
 
 .shell__scrim {
@@ -592,6 +608,11 @@ h1 {
   background: var(--color-surface-container-low);
 }
 
+/* Tab halaman selebar kontennya sendiri, bukan seluruh lebar shell. */
+.tabs--page {
+  align-self: flex-start;
+}
+
 .tabs__button {
   min-height: 36px;
   padding: var(--space-sm) var(--space-md);
@@ -604,7 +625,8 @@ h1 {
   cursor: pointer;
   transition:
     background var(--motion-state),
-    color var(--motion-state);
+    color var(--motion-state),
+    transform var(--motion-state);
 }
 
 .tabs__button:hover:not(:disabled) {
@@ -862,6 +884,77 @@ h1 {
   gap: var(--space-sm);
 }
 
+/* ---------- Resume data helm ---------- */
+.resume-bar {
+  display: flex;
+  width: 160px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-container-high);
+}
+
+.resume-bar__part {
+  height: 100%;
+  transition: width var(--motion-state);
+}
+
+.resume-bar__part--terdaftar {
+  background: var(--color-outline);
+}
+
+.resume-bar__part--finish-good {
+  background: var(--chart-finish-good);
+}
+
+.resume-bar__part--keluar {
+  background: var(--chart-keluar);
+}
+
+/* ---------- Menu pilih kolom ---------- */
+.column-menu {
+  position: relative;
+}
+
+.column-menu > summary {
+  list-style: none;
+}
+
+.column-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.column-menu__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-sticky);
+  display: grid;
+  gap: 10px;
+  min-width: 180px;
+  padding: 12px var(--space-md);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-container-lowest);
+  box-shadow: var(--shadow-float);
+}
+
+.column-menu__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-on-surface);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.column-menu__option input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -916,6 +1009,23 @@ h1 {
   border-radius: var(--radius-full);
   background: currentcolor;
   content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .badge--dot.badge--online::before {
+    animation: status-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes status-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(0 106 97 / 45%);
+  }
+
+  50% {
+    box-shadow: 0 0 0 3px rgb(0 106 97 / 0%);
+  }
 }
 
 @media (max-width: 520px) {
@@ -1139,7 +1249,8 @@ h1 {
   transition:
     background var(--motion-state),
     border-color var(--motion-state),
-    color var(--motion-state);
+    color var(--motion-state),
+    transform var(--motion-state);
 }
 
 .icon-button:hover:not(:disabled) {
@@ -1497,7 +1608,8 @@ h1 {
   transition:
     background var(--motion-state),
     border-color var(--motion-state),
-    box-shadow var(--motion-state);
+    box-shadow var(--motion-state),
+    transform var(--motion-state);
 }
 
 .mode-card:hover:not(:disabled) {
@@ -1560,6 +1672,91 @@ h1 {
 .scan-card .epc {
   margin: var(--space-sm) 0;
   background: var(--color-surface-container-lowest);
+}
+
+/* ---------- Halaman pemindaian operator ---------- */
+.scan-hero {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.scan-hero__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+}
+
+.scan-hero__head .panel__hint {
+  margin-bottom: 0;
+}
+
+.scan-hero__icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--color-on-primary-container);
+  color: var(--color-primary);
+}
+
+/* Satu tombol aksi: operator cukup satu klik untuk memindai. */
+.scan-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-container);
+  color: var(--color-on-primary);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--motion-state),
+    border-color var(--motion-state),
+    color var(--motion-state),
+    transform var(--motion-state);
+}
+
+.scan-button:hover:not(:disabled) {
+  background: var(--color-primary);
+}
+
+.scan-button:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.scan-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.scan-button--active {
+  border-color: var(--color-primary-container);
+  background: var(--color-surface-container-lowest);
+  color: var(--color-primary);
+}
+
+.scan-button--active:hover:not(:disabled) {
+  background: var(--color-on-primary-container);
+}
+
+.scan-button .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.scan-hero__status {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  text-align: center;
 }
 
 /* ---------- Empty state ---------- */
@@ -1665,7 +1862,6 @@ h1 {
   place-items: center;
   padding: var(--space-lg);
   background: var(--color-scrim);
-  animation: fade-in 150ms ease-out;
 }
 
 .dialog__panel {
@@ -1676,7 +1872,6 @@ h1 {
   border-radius: var(--radius-lg);
   background: var(--color-surface-container-lowest);
   box-shadow: var(--shadow-float);
-  animation: dialog-in 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .dialog__icon {
@@ -1714,26 +1909,6 @@ h1 {
   margin-top: var(--space-sm);
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* ---------- Toast ---------- */
 .toast-stack {
   position: fixed;
@@ -1755,7 +1930,6 @@ h1 {
   border-radius: var(--radius);
   background: var(--color-surface-container-lowest);
   box-shadow: var(--shadow-float);
-  animation: toast-in var(--motion-enter);
 }
 
 .toast--success {
@@ -1790,17 +1964,6 @@ h1 {
 .toast__close {
   width: 28px;
   height: 28px;
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 
 /* ---------- Disclosure ---------- */

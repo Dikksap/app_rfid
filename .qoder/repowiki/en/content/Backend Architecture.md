@@ -23,16 +23,18 @@
 - [index.js](file://backend/models/index.js)
 - [create-users.js](file://backend/database/migrations/20261201100114-create-users.js)
 - [create-helm-tables.js](file://backend/database/migrations/20261205100000-create-helm-tables.js)
+- [OverviewTab.jsx](file://frontend/src/components/OverviewTab.jsx)
+- [helm.js](file://frontend/src/lib/helm.js)
 </cite>
 
 ## Update Summary
 **Changes Made**
-- Added new `/api/helm/summary` endpoint for dashboard statistics and KPI metrics
-- Implemented `/api/helm/trend` endpoint for daily trend analysis with configurable date ranges
-- Enhanced helmet tracking system with comprehensive analytics capabilities
-- Integrated frontend OverviewTab component with real-time dashboard functionality
-- Added advanced query optimization for time-series data aggregation
-- Extended route definitions with analytical endpoints for business intelligence
+- Enhanced analytics endpoints with timezone-aware date calculations and optimized SQL aggregation queries
+- Updated `/api/helm/summary` endpoint to provide comprehensive dashboard statistics including daily metrics
+- Improved `/api/helm/trend` endpoint with configurable date ranges and timezone offset support
+- Integrated frontend OverviewTab component with real-time dashboard visualization capabilities
+- Added advanced query optimization for time-series data aggregation using Sequelize functions
+- Extended route definitions with analytical endpoints for business intelligence reporting
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -57,7 +59,7 @@
 20. [Conclusion](#conclusion)
 
 ## Introduction
-This document describes the Express.js backend architecture with comprehensive MQTT broker integration, RFID state management, and helmet tracking capabilities. The application includes server initialization, middleware configuration (including JSON parsing), modular route definitions, environment variable usage via dotenv, request handling flow, centralized error handling strategies, database connection management, schema migration capabilities, and real-time communication through MQTT and SSE. The backend now features a complete helmet tracking system with RFID scanning, workflow management, real-time device communication, and advanced analytics endpoints for dashboard visualization.
+This document describes the Express.js backend architecture with comprehensive MQTT broker integration, RFID state management, and helmet tracking capabilities. The application includes server initialization, middleware configuration (including JSON parsing), modular route definitions, environment variable usage via dotenv, request handling flow, centralized error handling strategies, database connection management, schema migration capabilities, and real-time communication through MQTT and SSE. The backend now features a complete helmet tracking system with RFID scanning, workflow management, real-time device communication, and advanced analytics endpoints for dashboard visualization with timezone-aware date calculations and optimized SQL queries.
 
 ## Project Structure
 The backend is a Node.js application using Express 5 with ES modules and comprehensive MQTT integration. The entry point is app.js, which initializes the Express application, configures middleware, defines routes for health checks and all business logic, manages database connections, starts MQTT bridge, and begins the HTTP server. Dependencies include MQTT client, authentication packages like JWT and bcrypt alongside database-related packages.
@@ -94,6 +96,12 @@ AA["backend/models/helm.js"] --> BB["Helm Model Definition"]
 CC["backend/models/scanLog.js"] --> DD["Scan Log Model"]
 EE["backend/database/migrations/create-helm-tables.js"] --> FF["Database Schema Migration"]
 GG["backend/package.json"] --> HH["Dependencies: express, mqtt, sequelize, mariadb, umzug, bcrypt, jsonwebtoken"]
+II["frontend/src/components/OverviewTab.jsx"] --> JJ["Dashboard Visualization"]
+JJ --> KK["KPI Metrics Display"]
+JJ --> LL["Trend Chart Integration"]
+MM["frontend/src/lib/helm.js"] --> NN["API Client Functions"]
+NN --> OO["fetchSummary()"]
+NN --> PP["fetchTrend()"]
 ```
 
 **Diagram sources**
@@ -102,11 +110,13 @@ GG["backend/package.json"] --> HH["Dependencies: express, mqtt, sequelize, maria
 - [rfidStore.js:1-404](file://backend/lib/rfidStore.js#L1-L404)
 - [helmService.js:1-117](file://backend/lib/helmService.js#L1-L117)
 - [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
-- [helm.js:1-254](file://backend/routes/helm.js#L1-L254)
+- [helm.js:1-303](file://backend/routes/helm.js#L1-L303)
 - [helm.js:1-56](file://backend/models/helm.js#L1-L56)
 - [scanLog.js:1-52](file://backend/models/scanLog.js#L1-L52)
 - [create-helm-tables.js:1-127](file://backend/database/migrations/20261205100000-create-helm-tables.js#L1-L127)
 - [package.json:1-24](file://backend/package.json#L1-L24)
+- [OverviewTab.jsx:1-263](file://frontend/src/components/OverviewTab.jsx#L1-L263)
+- [helm.js:1-114](file://frontend/src/lib/helm.js#L1-L114)
 
 **Section sources**
 - [app.js:1-62](file://backend/app.js#L1-L62)
@@ -122,7 +132,7 @@ GG["backend/package.json"] --> HH["Dependencies: express, mqtt, sequelize, maria
 - **Master Data Management**: Generic CRUD router for simple master tables (colors, variants) with validation and conflict handling.
 - **Real-time Communication**: Server-Sent Events (SSE) for live dashboard updates without polling.
 - **Database Integration**: Initializes Sequelize ORM with MariaDB dialect, connection pooling, and retry logic for database connectivity.
-- **Enhanced Route Definitions**: Implements health check endpoints and modular routers for all business logic including analytics endpoints.
+- **Enhanced Route Definitions**: Implements health check endpoints and modular routers for all business logic including analytics endpoints with timezone-aware date calculations.
 - **Centralized Error Handling**: Provides consistent error response formatting and specific error type handling.
 - **Environment Variables**: Uses dotenv to load .env values at startup; PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_LOG, DB_TIMEZONE, JWT_SECRET, JWT_EXPIRES_IN, MQTT_URL, MQTT_TOPIC_BASE, RFID_OFFLINE_TIMEOUT_MS are supported.
 - **Lifecycle Management**: Starts database connections, MQTT bridge, and SSE ping services before listening on the configured port.
@@ -149,7 +159,7 @@ The backend follows a comprehensive request-response pattern with integrated aut
 - Express is initialized and JSON parsing middleware is registered.
 - Database connection is established with retry logic before starting the server.
 - MQTT bridge connects to broker and subscribes to device topics.
-- Routes are defined for health checks and mounted routers for all business logic including analytics endpoints.
+- Routes are defined for health checks and mounted routers for all business logic including analytics endpoints with timezone-aware date calculations.
 - SSE ping service starts for real-time dashboard updates.
 - The server listens on the configured port and responds to incoming requests.
 
@@ -191,12 +201,12 @@ App->>JSONMW : Parse JSON bodies (if any)
 JSONMW-->>App : Continue
 App->>Health : Handle request
 Health-->>Client : { status : "ok" }
-Note over Client,Analytics : Analytics Requests
-Client->>App : GET /api/helm/summary
-App->>Analytics : Process summary query
+Note over Client,Analytics : Analytics Requests with Timezone Support
+Client->>App : GET /api/helm/summary?sejak=ISO_DATE
+App->>Analytics : Process summary query with timezone-aware dates
 Analytics-->>Client : { total, per_status, daily_counts }
-Client->>App : GET /api/helm/trend?hari=7&offset=0
-App->>Analytics : Process trend query
+Client->>App : GET /api/helm/trend?hari=7&offset=-420
+App->>Analytics : Process trend query with timezone offset
 Analytics-->>Client : { hari, items : [{tanggal, finishGood, keluar}] }
 Note over MQTT,Device : MQTT Communication
 Device->>MQTT : Publish telemetry/status
@@ -216,7 +226,7 @@ App-->>Client : Stream real-time data
 - [rfidStore.js:275-305](file://backend/lib/rfidStore.js#L275-L305)
 - [helmService.js:93-117](file://backend/lib/helmService.js#L93-L117)
 - [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
-- [helm.js:77-173](file://backend/routes/helm.js#L77-L173)
+- [helm.js:77-222](file://backend/routes/helm.js#L77-L222)
 
 ## MQTT Broker Integration
 
@@ -510,58 +520,77 @@ SSE->>Store : Unsubscribe listener
 
 ## Analytics and Dashboard Endpoints
 
-### Summary Statistics Endpoint
-The `/api/helm/summary` endpoint provides comprehensive dashboard statistics and KPI metrics for the OverviewTab component:
+### Enhanced Summary Statistics Endpoint
+The `/api/helm/summary` endpoint provides comprehensive dashboard statistics and KPI metrics for the OverviewTab component with timezone-aware date calculations:
 
-- **Status Aggregation**: Returns counts grouped by helmet status (terdaftar, finish_good, keluar).
-- **Daily Metrics**: Calculates finish good and exit counts for the current day with timezone-aware date handling.
-- **Total Calculation**: Computes total helmet count across all statuses.
-- **Timezone Support**: Handles local timezone offset for accurate daily calculations.
-- **Query Parameters**: Supports optional `sejak` parameter for custom date range filtering.
-
-Key implementation references:
-- Summary endpoint: [helm.js:77-105](file://backend/routes/helm.js#L77-105)
-- Date calculation helper: [helm.js:19-31](file://backend/routes/helm.js#L19-31)
-- Status grouping logic: [helm.js:87-91](file://backend/routes/helm.js#L87-91)
-
-### Trend Analysis Endpoint
-The `/api/helm/trend` endpoint provides daily trend analysis for dashboard visualization:
-
-- **Configurable Date Range**: Supports 1-90 days with flexible offset for timezone adjustment.
-- **Time-Series Data**: Returns daily counts for finish good and exit events.
-- **Date Normalization**: Handles timezone offsets and local midnight calculations.
-- **Optimized Queries**: Uses SQL aggregation functions for efficient date-based counting.
-- **Parameter Validation**: Validates input parameters with appropriate error responses.
+- **Status Aggregation**: Returns counts grouped by helmet status (terdaftar, finish_good, keluar) using efficient GROUP BY operations.
+- **Daily Metrics**: Calculates finish good and exit counts for the current day with timezone-aware date handling using `startOfToday()` helper function.
+- **Total Calculation**: Computes total helmet count across all statuses with optimized aggregation.
+- **Timezone Support**: Handles local timezone offset for accurate daily calculations with ISO date string parameters.
+- **Query Parameters**: Supports optional `sejak` parameter for custom date range filtering with ISO date format.
+- **Optimized Queries**: Uses parallel Promise.all() calls for concurrent status counting and daily metrics calculation.
 
 Key implementation references:
-- Trend endpoint: [helm.js:136-173](file://backend/routes/helm.js#L136-173)
-- Date calculation helpers: [helm.js:107-134](file://backend/routes/helm.js#L107-134)
-- SQL aggregation: [helm.js:120-130](file://backend/routes/helm.js#L120-130)
+- Summary endpoint: [helm.js:77-105](file://backend/routes/helm.js#L77-L105)
+- Date calculation helper: [helm.js:19-31](file://backend/routes/helm.js#L19-L31)
+- Status grouping logic: [helm.js:87-91](file://backend/routes/helm.js#L87-L91)
+
+### Advanced Trend Analysis Endpoint
+The `/api/helm/trend` endpoint provides daily trend analysis for dashboard visualization with timezone offset support:
+
+- **Configurable Date Range**: Supports 1-90 days with flexible offset (-840 to 840 minutes) for timezone adjustment.
+- **Time-Series Data**: Returns daily counts for finish good and exit events using optimized SQL aggregation.
+- **Date Normalization**: Handles timezone offsets and local midnight calculations with `countPerDay()` helper function.
+- **Optimized Queries**: Uses Sequelize `fn('DATE', literal(...))` for efficient date-based counting with timezone adjustments.
+- **Parameter Validation**: Validates input parameters with appropriate error responses and bounds checking.
+- **Timeline Building**: Constructs complete timeline array with zero-filled dates for missing data points.
+
+Key implementation references:
+- Trend endpoint: [helm.js:185-222](file://backend/routes/helm.js#L185-L222)
+- Date calculation helpers: [helm.js:158-183](file://backend/routes/helm.js#L158-L183)
+- SQL aggregation: [helm.js:169-179](file://backend/routes/helm.js#L169-L179)
+
+### Frontend Integration
+The backend analytics endpoints integrate seamlessly with the frontend OverviewTab component:
+
+- **KPI Metrics Display**: Shows finish good today, exit today, stock levels, and total counts with animated number components.
+- **Trend Chart Integration**: Renders interactive charts with configurable date ranges (7 or 30 days).
+- **Real-time Updates**: Refreshes data on scan events and user interactions.
+- **API Client Functions**: Provides `fetchSummary()` and `fetchTrend()` functions with timezone offset handling.
+
+Key implementation references:
+- OverviewTab component: [OverviewTab.jsx:70-105](file://frontend/src/components/OverviewTab.jsx#L70-L105)
+- API client functions: [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
+- KPI configuration: [OverviewTab.jsx:32-38](file://frontend/src/components/OverviewTab.jsx#L32-L38)
 
 ```mermaid
 flowchart TD
 Start(["Analytics Request"]) --> RouteType{"Endpoint Type"}
 RouteType --> |GET /summary| Summary["Process Summary Query"]
 RouteType --> |GET /trend| Trend["Process Trend Query"]
-Summary --> GetSince["Calculate since date"]
-GetSince --> AggregateStatus["Group by status"]
-AggregateStatus --> CalculateDaily["Count daily metrics"]
-CalculateDaily --> BuildResponse["Build summary response"]
-BuildResponse --> ReturnSummary["Return {total, perStatus, dailyCounts}"]
-Trend --> ValidateParams["Validate hari & offset"]
-ValidateParams --> CalculateRange["Calculate date range"]
-CalculateRange --> QueryAggregates["Query daily aggregates"]
-QueryAggregates --> BuildTimeline["Build timeline array"]
-BuildTimeline --> ReturnTrend["Return {hari, items[]}"]
+Summary --> GetSince["Calculate since date with startOfToday()"]
+GetSince --> AggregateStatus["Group by status with COUNT()"]
+AggregateStatus --> CalculateDaily["Count daily metrics with WHERE clause"]
+CalculateDaily --> BuildResponse["Build summary response with total and perStatus"]
+BuildResponse --> ReturnSummary["Return {total, perStatus, finishGoodHariIni, keluarHariIni}"]
+Trend --> ValidateParams["Validate hari (1-90) & offset (-840-840)"]
+ValidateParams --> CalculateRange["Calculate date range with timezone offset"]
+CalculateRange --> QueryAggregates["Query daily aggregates with fn('DATE', ...)"]
+QueryAggregates --> BuildTimeline["Build timeline array with zero-filled dates"]
+BuildTimeline --> ReturnTrend["Return {hari, items: [{tanggal, finishGood, keluar}]}"]
 ```
 
 **Diagram sources**
-- [helm.js:77-173](file://backend/routes/helm.js#L77-173)
+- [helm.js:77-222](file://backend/routes/helm.js#L77-L222)
+- [OverviewTab.jsx:70-105](file://frontend/src/components/OverviewTab.jsx#L70-L105)
+- [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
 
-**Updated** Added comprehensive analytics endpoints for dashboard visualization and business intelligence reporting.
+**Updated** Enhanced analytics endpoints with timezone-aware date calculations, optimized SQL queries, and comprehensive frontend integration for real-time dashboard visualization.
 
 **Section sources**
-- [helm.js:77-173](file://backend/routes/helm.js#L77-173)
+- [helm.js:77-222](file://backend/routes/helm.js#L77-L222)
+- [OverviewTab.jsx:70-105](file://frontend/src/components/OverviewTab.jsx#L70-L105)
+- [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
 
 ## Database Layer Architecture
 
@@ -576,7 +605,7 @@ The database layer uses Sequelize ORM with MariaDB dialect and comprehensive con
 
 Key configuration references:
 - Sequelize instance creation: [database.js:4-26](file://backend/config/database.js#L4-26)
-- Connection pool settings: [database.js:19-24](file://backend/config/database.js#L19-24)
+- Connection pool settings: [database.js:19-24](file://backend/config/database.js#L19-L24)
 - Model definition defaults: [database.js:14-18](file://backend/config/database.js#L14-18)
 
 **Section sources**
@@ -720,6 +749,8 @@ MB["lib/mqttBridge.js"] --> D8
 RS["lib/rfidStore.js"] --> D3
 HS["lib/helmService.js"] --> D3
 HR["routes/helm.js"] --> D3
+FR["frontend/src/lib/helm.js"] --> D9["axios/fetch"]
+FT["frontend/src/components/OverviewTab.jsx"] --> FR
 ```
 
 **Diagram sources**
@@ -732,6 +763,8 @@ HR["routes/helm.js"] --> D3
 - [rfidStore.js:1-4](file://backend/lib/rfidStore.js#L1-4)
 - [helmService.js:1-2](file://backend/lib/helmService.js#L1-2)
 - [helm.js:1-7](file://backend/routes/helm.js#L1-7)
+- [helm.js:1-114](file://frontend/src/lib/helm.js#L1-114)
+- [OverviewTab.jsx:1-29](file://frontend/src/components/OverviewTab.jsx#L1-L29)
 
 **Section sources**
 - [package.json:1-24](file://backend/package.json#L1-L24)
@@ -765,10 +798,11 @@ HR["routes/helm.js"] --> D3
   - Client connection cleanup prevents memory leaks.
   - Batch state updates to reduce network traffic.
 - **Analytics Performance**:
-  - Summary queries use efficient GROUP BY operations with indexed columns.
-  - Trend queries leverage SQL aggregation functions for optimal performance.
-  - Date-based filtering uses optimized WHERE clauses with proper indexing.
+  - Summary queries use efficient GROUP BY operations with indexed columns and parallel Promise.all() calls.
+  - Trend queries leverage SQL aggregation functions with timezone-aware DATE_ADD operations for optimal performance.
+  - Date-based filtering uses optimized WHERE clauses with proper indexing and timezone offset calculations.
   - Consider implementing query result caching for frequently accessed dashboard data.
+  - Frontend integration uses efficient API calls with proper error handling and loading states.
 
 ## Security Considerations
 
@@ -840,21 +874,26 @@ HR["routes/helm.js"] --> D3
   - Monitor SSE client connection count and cleanup on disconnect.
   - Review ping interval settings (SSE_PING_MS) for connection health.
 - Analytics endpoint issues:
-  - Verify timezone offset calculations for trend data accuracy.
-  - Check date range parameters (hari: 1-90, offset: -840 to 840 minutes).
-  - Ensure proper database indexing for date-based queries.
-  - Monitor query performance for large date ranges.
+  - Verify timezone offset calculations for trend data accuracy using `readIntParam()` validation.
+  - Check date range parameters (hari: 1-90, offset: -840 to 840 minutes) and ISO date format for summary endpoint.
+  - Ensure proper database indexing for date-based queries with timezone-aware DATE_ADD operations.
+  - Monitor query performance for large date ranges and optimize SQL aggregation functions.
+  - Verify frontend API client functions (`fetchSummary()`, `fetchTrend()`) handle timezone offsets correctly.
+  - Check OverviewTab component integration for proper KPI display and trend chart rendering.
 
 **Section sources**
 - [app.js:1-8](file://backend/app.js#L1-L8)
 - [app.js:12-30](file://backend/app.js#L12-L30)
 - [database.js:4-26](file://backend/config/database.js#L4-L26)
 - [auth.js:10-14](file://backend/routes/auth.js#L10-L14)
-- [users.js:23-63](file://backend/routes/users.js#L23-L63)
+- [users.js:23-63](file://backend/routes/users.js#L23-63)
 - [mqttBridge.js:11-12](file://backend/lib/mqttBridge.js#L11-L12)
 - [rfidStore.js:4-7](file://backend/lib/rfidStore.js#L4-L7)
 - [rfid.js:19](file://backend/routes/rfid.js#L19)
 - [helm.js:109-142](file://backend/routes/helm.js#L109-L142)
+- [helm.js:185-222](file://backend/routes/helm.js#L185-L222)
+- [helm.js:72-80](file://frontend/src/lib/helm.js#L72-L80)
+- [OverviewTab.jsx:70-105](file://frontend/src/components/OverviewTab.jsx#L70-L105)
 
 ## Conclusion
-The backend is a comprehensive Express application with full authentication, MQTT broker integration, RFID state management, and helmet tracking capabilities using Sequelize ORM. It demonstrates server initialization, JSON middleware, enhanced route definitions with database health checks, environment configuration, schema migration capabilities, JWT-based authentication with bcrypt password hashing, centralized error handling, real-time communication through SSE, and bidirectional MQTT communication. The application now includes advanced analytics endpoints for dashboard visualization with summary statistics and trend analysis capabilities. To evolve toward production readiness, consider implementing rate limiting, advanced monitoring, additional security layers, MQTT broker clustering, horizontal scaling for high device throughput scenarios, and query result caching for analytics endpoints.
+The backend is a comprehensive Express application with full authentication, MQTT broker integration, RFID state management, and helmet tracking capabilities using Sequelize ORM. It demonstrates server initialization, JSON middleware, enhanced route definitions with database health checks, environment configuration, schema migration capabilities, JWT-based authentication with bcrypt password hashing, centralized error handling, real-time communication through SSE, and bidirectional MQTT communication. The application now includes advanced analytics endpoints with timezone-aware date calculations, optimized SQL queries for efficient data aggregation, and comprehensive frontend integration for real-time dashboard visualization with the OverviewTab component. To evolve toward production readiness, consider implementing rate limiting, advanced monitoring, additional security layers, MQTT broker clustering, horizontal scaling for high device throughput scenarios, query result caching for analytics endpoints, and enhanced timezone handling for global deployments.

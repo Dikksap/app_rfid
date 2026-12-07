@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
+import { DURATION_STATE, EASE_ENTER } from '../lib/motion.js'
 
 const SERIES = [
   { key: 'finishGood', label: 'Finish good', color: 'var(--chart-finish-good)' },
@@ -139,10 +141,14 @@ function TrendChart({ items }) {
                     const top = y(item[s.key])
 
                     return (
-                      <path
+                      <motion.path
                         key={s.key}
                         d={barPath(innerX + seriesIndex * (barWidth + BAR_GAP), top, barWidth, y(0) - top)}
                         fill={s.color}
+                        initial={{ scaleY: 0 }}
+                        animate={{ scaleY: 1 }}
+                        transition={{ duration: 0.35, ease: EASE_ENTER, delay: Math.min(index * 0.012, 0.16) }}
+                        style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}
                       />
                     )
                   })}
@@ -173,9 +179,12 @@ function TrendChart({ items }) {
         ) : null}
 
         {hovered ? (
-          <div
+          <motion.div
             className="chart__tooltip"
             style={tooltipPosition(hover, groupWidth, width)}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DURATION_STATE, ease: EASE_ENTER }}
           >
             <strong>{shortDate(hovered.tanggal)}/{hovered.tanggal.slice(0, 4)}</strong>
             {SERIES.map((s) => (
@@ -185,7 +194,7 @@ function TrendChart({ items }) {
                 <b>{hovered[s.key]}</b>
               </span>
             ))}
-          </div>
+          </motion.div>
         ) : null}
       </div>
 

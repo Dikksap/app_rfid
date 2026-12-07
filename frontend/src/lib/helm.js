@@ -79,6 +79,10 @@ export async function fetchTrend(hari = 7) {
   return (await apiRequest(`/helm/trend?hari=${hari}&offset=${offset}`)).data
 }
 
+export async function fetchHelmResume() {
+  return (await apiRequest('/helm/resume')).data
+}
+
 export async function registerHelm(fields) {
   return (await apiRequest('/helm', { method: 'POST', body: fields })).data
 }
