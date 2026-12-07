@@ -1,10 +1,4 @@
-import { formatTime, MODE_LABELS, STATUS_LABELS } from '../lib/helm.js'
-
-const RESULT_BADGE = {
-  diterima: 'badge badge--ok',
-  diabaikan: 'badge',
-  ditolak: 'badge badge--danger',
-}
+import { formatTime, MODE_LABELS, RESULT_BADGE, RESULT_LABELS, STATUS_LABELS } from '../lib/helm.js'
 
 const MODE_HINTS = {
   registrasi: 'Pindai stiker tag baru pada box, lalu lengkapi warna dan varian.',
@@ -41,7 +35,7 @@ function RecordModePanel({ mode, lastScan, busy, onChangeMode }) {
         {lastScan ? (
           <>
             <div className="monitor-status">
-              <span className={RESULT_BADGE[lastScan.hasil]}>{lastScan.hasil.toUpperCase()}</span>
+              <span className={RESULT_BADGE[lastScan.hasil]}>{RESULT_LABELS[lastScan.hasil]}</span>
               <span className="monitor-status__meta">{lastScan.keterangan}</span>
             </div>
             <p className="epc">{lastScan.epc}</p>

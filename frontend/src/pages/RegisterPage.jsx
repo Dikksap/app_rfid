@@ -56,7 +56,13 @@ function RegisterPage() {
   return (
     <main className="page">
       <section className="card">
-        <p className="eyebrow">DAFTAR AKUN BARU</p>
+        <p className="brand">
+          <span className="brand__mark" aria-hidden="true">
+            H
+          </span>
+          HelmTrack RFID
+        </p>
+        <p className="eyebrow">Daftar akun baru</p>
 
         {status === 'success' ? (
           <>
@@ -68,7 +74,7 @@ function RegisterPage() {
           </>
         ) : (
           <>
-            <h1>Register</h1>
+            <h1>Daftar akun</h1>
             <p className="intro">Isi data di bawah untuk membuat akun baru.</p>
 
             <form className="form" onSubmit={handleSubmit}>

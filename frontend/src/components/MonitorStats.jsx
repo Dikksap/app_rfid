@@ -9,14 +9,14 @@ function Stat({ label, value }) {
 
 function modeLabel(snapshot) {
   if (snapshot.singlePending) {
-    return 'MENUNGGU SINGLE SCAN'
+    return 'Menunggu single scan'
   }
 
   if (snapshot.deviceScanMode === 'multi') {
-    return 'MULTI SCAN'
+    return 'Multi scan'
   }
 
-  return 'IDLE'
+  return 'Idle'
 }
 
 function MonitorStats({ snapshot, busy, onControl, onReset }) {
@@ -28,8 +28,8 @@ function MonitorStats({ snapshot, busy, onControl, onReset }) {
   return (
     <>
       <div className="monitor-status">
-        <span className={`badge badge--${online ? 'ok' : 'warn'}`}>
-          {online ? 'ONLINE' : 'OFFLINE'}
+        <span className={`badge badge--dot badge--${online ? 'online' : 'warn'}`}>
+          {online ? 'Online' : 'Offline'}
         </span>
         <span className="monitor-status__meta">Mode perangkat: {modeLabel(snapshot)}</span>
         <span className="monitor-status__meta">

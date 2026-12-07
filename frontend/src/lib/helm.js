@@ -12,8 +12,40 @@ export const STATUS_LABELS = {
   keluar: 'Keluar',
 }
 
+export const RESULT_BADGE = {
+  diterima: 'badge badge--ok',
+  diabaikan: 'badge',
+  ditolak: 'badge badge--danger',
+}
+
+export const RESULT_LABELS = {
+  diterima: 'Diterima',
+  diabaikan: 'Diabaikan',
+  ditolak: 'Ditolak',
+}
+
+const timeFormatter = new Intl.DateTimeFormat('id-ID', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Asia/Jakarta',
+})
+
+// Format 24 jam sesuai DESIGN.md: 07/12/2026 14:32:08 WIB
 export function formatTime(value) {
-  return value ? new Date(value).toLocaleString('id-ID') : '-'
+  if (!value) {
+    return '-'
+  }
+
+  const parts = Object.fromEntries(
+    timeFormatter.formatToParts(new Date(value)).map((part) => [part.type, part.value]),
+  )
+
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second} WIB`
 }
 
 function startOfTodayIso() {
@@ -33,6 +65,12 @@ export async function fetchHelm({ status = '', q = '' } = {}) {
 
 export async function fetchSummary() {
   return (await apiRequest(`/helm/summary?sejak=${encodeURIComponent(startOfTodayIso())}`)).data
+}
+
+export async function fetchTrend(hari = 7) {
+  const offset = -new Date().getTimezoneOffset()
+
+  return (await apiRequest(`/helm/trend?hari=${hari}&offset=${offset}`)).data
 }
 
 export async function registerHelm(fields) {

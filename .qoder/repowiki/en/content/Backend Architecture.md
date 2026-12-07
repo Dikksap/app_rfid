@@ -6,43 +6,62 @@
 - [package.json](file://backend/package.json)
 - [database.js](file://backend/config/database.js)
 - [migrate.js](file://backend/scripts/migrate.js)
+- [auth.js](file://backend/lib/auth.js)
+- [errors.js](file://backend/lib/errors.js)
+- [mqttBridge.js](file://backend/lib/mqttBridge.js)
+- [rfidStore.js](file://backend/lib/rfidStore.js)
+- [helmService.js](file://backend/lib/helmService.js)
 - [auth.js](file://backend/routes/auth.js)
 - [users.js](file://backend/routes/users.js)
+- [helm.js](file://backend/routes/helm.js)
+- [rfid.js](file://backend/routes/rfid.js)
+- [master.js](file://backend/routes/master.js)
+- [scanLog.js](file://backend/routes/scanLog.js)
 - [user.js](file://backend/models/user.js)
-- [errors.js](file://backend/lib/errors.js)
+- [helm.js](file://backend/models/helm.js)
+- [scanLog.js](file://backend/models/scanLog.js)
+- [index.js](file://backend/models/index.js)
 - [create-users.js](file://backend/database/migrations/20261201100114-create-users.js)
+- [create-helm-tables.js](file://backend/database/migrations/20261205100000-create-helm-tables.js)
 </cite>
 
 ## Update Summary
 **Changes Made**
-- Implemented complete JWT-based authentication system with bcrypt password hashing
-- Added comprehensive user management API with full CRUD operations
-- Created centralized error handling utilities for consistent error responses
-- Enhanced route organization with separate auth and users modules
-- Integrated security best practices including input validation and password encryption
-- Maintained existing health check endpoints while adding new authentication endpoints
+- Complete overhaul with new MQTT broker integration for real-time device communication
+- Added comprehensive RFID state management with in-memory storage and deduplication
+- Implemented helmet registration service with workflow management (registrasi → finish_good → keluar)
+- Created new database schema for helm tracking system with status transitions
+- Added SSE (Server-Sent Events) for real-time dashboard updates
+- Integrated MQTT bridge for bidirectional communication with ESP32 devices
+- Enhanced route organization with dedicated RFID and helmet management endpoints
+- Added master data management for colors and variants
 
 ## Table of Contents
 1. [Introduction](#introduction)
 2. [Project Structure](#project-structure)
 3. [Core Components](#core-components)
 4. [Architecture Overview](#architecture-overview)
-5. [Authentication System](#authentication-system)
-6. [User Management API](#user-management-api)
-7. [Error Handling Strategy](#error-handling-strategy)
-8. [Database Layer Architecture](#database-layer-architecture)
-9. [Migration System](#migration-system)
-10. [Dependency Analysis](#dependency-analysis)
-11. [Performance Considerations](#performance-considerations)
-12. [Security Considerations](#security-considerations)
-13. [Troubleshooting Guide](#troubleshooting-guide)
-14. [Conclusion](#conclusion)
+5. [MQTT Broker Integration](#mqtt-broker-integration)
+6. [RFID State Management](#rfid-state-management)
+7. [Helmet Registration Service](#helmet-registration-service)
+8. [Authentication System](#authentication-system)
+9. [User Management API](#user-management-api)
+10. [Master Data Management](#master-data-management)
+11. [Real-time Communication](#real-time-communication)
+12. [Database Layer Architecture](#database-layer-architecture)
+13. [Migration System](#migration-system)
+14. [Error Handling Strategy](#error-handling-strategy)
+15. [Dependency Analysis](#dependency-analysis)
+16. [Performance Considerations](#performance-considerations)
+17. [Security Considerations](#security-considerations)
+18. [Troubleshooting Guide](#troubleshooting-guide)
+19. [Conclusion](#conclusion)
 
 ## Introduction
-This document describes the Express.js backend architecture with comprehensive authentication and user management capabilities. The application includes server initialization, middleware configuration (including JSON parsing), modular route definitions, environment variable usage via dotenv, request handling flow, centralized error handling strategies, database connection management, and schema migration capabilities. The backend now features JWT-based authentication with bcrypt password hashing and complete user management functionality.
+This document describes the Express.js backend architecture with comprehensive MQTT broker integration, RFID state management, and helmet tracking capabilities. The application includes server initialization, middleware configuration (including JSON parsing), modular route definitions, environment variable usage via dotenv, request handling flow, centralized error handling strategies, database connection management, schema migration capabilities, and real-time communication through MQTT and SSE. The backend now features a complete helmet tracking system with RFID scanning, workflow management, and real-time device communication.
 
 ## Project Structure
-The backend is a Node.js application using Express 5 with ES modules and comprehensive authentication capabilities. The entry point is app.js, which initializes the Express application, configures middleware, defines routes for health checks and authentication, manages database connections, and starts the HTTP server. Dependencies include authentication packages like JWT and bcrypt alongside database-related packages.
+The backend is a Node.js application using Express 5 with ES modules and comprehensive MQTT integration. The entry point is app.js, which initializes the Express application, configures middleware, defines routes for health checks and all business logic, manages database connections, starts MQTT bridge, and begins the HTTP server. Dependencies include MQTT client, authentication packages like JWT and bcrypt alongside database-related packages.
 
 ```mermaid
 graph TB
@@ -53,69 +72,92 @@ A --> E["Route: GET /api/health/database"]
 A --> F["Route: GET /api/hello"]
 A --> G["Auth Router: /api/auth"]
 A --> H["Users Router: /api/users"]
-A --> I["Database Connection Manager"]
-J["backend/routes/auth.js"] --> K["JWT Authentication"]
-J --> L["bcrypt Password Hashing"]
-M["backend/routes/users.js"] --> N["CRUD Operations"]
-N --> O["Input Validation"]
-P["backend/models/user.js"] --> Q["Sequelize User Model"]
-R["backend/lib/errors.js"] --> S["Centralized Error Handling"]
-H["backend/config/database.js"] --> T["Sequelize Configuration"]
-U["backend/scripts/migrate.js"] --> V["Umzug Migration System"]
-W["backend/package.json"] --> X["Dependencies: express, dotenv, sequelize, mariadb, umzug, bcrypt, jsonwebtoken"]
+A --> I["RFID Router: /api/rfid"]
+A --> J["Helm Router: /api/helm"]
+A --> K["Master Router: /api/warna, /api/varian"]
+A --> L["Scan Log Router: /api/scan-log"]
+A --> M["MQTT Bridge Service"]
+A --> N["SSE Ping Service"]
+M["backend/lib/mqttBridge.js"] --> O["MQTT Client Connection"]
+M --> P["Device Telemetry Processing"]
+P --> Q["Helm Service Integration"]
+R["backend/lib/rfidStore.js"] --> S["In-Memory State Management"]
+R --> T["RFID Deduplication Logic"]
+R --> U["Activity Tracking"]
+V["backend/lib/helmService.js"] --> W["Helm Workflow Management"]
+V --> X["Status Transition Logic"]
+Y["backend/routes/rfid.js"] --> Y1["SSE Event Streaming"]
+Y --> Y2["Control Commands"]
+Z["backend/routes/helm.js"] --> Z1["Helm CRUD Operations"]
+Z --> Z2["Summary Statistics"]
+AA["backend/models/helm.js"] --> BB["Helm Model Definition"]
+CC["backend/models/scanLog.js"] --> DD["Scan Log Model"]
+EE["backend/database/migrations/create-helm-tables.js"] --> FF["Database Schema Migration"]
+GG["backend/package.json"] --> HH["Dependencies: express, mqtt, sequelize, mariadb, umzug, bcrypt, jsonwebtoken"]
 ```
 
 **Diagram sources**
-- [app.js:1-37](file://backend/app.js#L1-L37)
-- [auth.js:1-49](file://backend/routes/auth.js#L1-L49)
-- [users.js:1-170](file://backend/routes/users.js#L1-L170)
-- [user.js:1-38](file://backend/models/user.js#L1-L38)
-- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
-- [database.js:1-50](file://backend/config/database.js#L1-L50)
-- [migrate.js:1-46](file://backend/scripts/migrate.js#L1-L46)
-- [package.json:1-23](file://backend/package.json#L1-L23)
+- [app.js:1-62](file://backend/app.js#L1-L62)
+- [mqttBridge.js:1-130](file://backend/lib/mqttBridge.js#L1-L130)
+- [rfidStore.js:1-404](file://backend/lib/rfidStore.js#L1-L404)
+- [helmService.js:1-117](file://backend/lib/helmService.js#L1-L117)
+- [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
+- [helm.js:1-186](file://backend/routes/helm.js#L1-L186)
+- [helm.js:1-56](file://backend/models/helm.js#L1-L56)
+- [scanLog.js:1-52](file://backend/models/scanLog.js#L1-L52)
+- [create-helm-tables.js:1-127](file://backend/database/migrations/20261205100000-create-helm-tables.js#L1-L127)
+- [package.json:1-24](file://backend/package.json#L1-L24)
 
 **Section sources**
-- [app.js:1-37](file://backend/app.js#L1-L37)
-- [package.json:1-23](file://backend/package.json#L1-L23)
+- [app.js:1-62](file://backend/app.js#L1-L62)
+- [package.json:1-24](file://backend/package.json#L1-L24)
 
 ## Core Components
 - **Server Initialization**: Creates an Express application instance and reads the port from environment variables with a fallback default.
+- **MQTT Broker Integration**: Establishes bidirectional communication with ESP32 devices through MQTT protocol for real-time telemetry and command control.
+- **RFID State Management**: Maintains in-memory state for RFID tag tracking, deduplication, and activity logging with configurable timeouts and limits.
+- **Helmet Registration Service**: Implements complete workflow management for helmet lifecycle (registration → finish good → exit) with status transitions and validation.
 - **Authentication System**: Implements JWT-based authentication with bcrypt password hashing for secure user authentication.
 - **User Management**: Provides comprehensive CRUD operations for user entities with proper validation and security measures.
+- **Master Data Management**: Generic CRUD router for simple master tables (colors, variants) with validation and conflict handling.
+- **Real-time Communication**: Server-Sent Events (SSE) for live dashboard updates without polling.
 - **Database Integration**: Initializes Sequelize ORM with MariaDB dialect, connection pooling, and retry logic for database connectivity.
-- **Middleware Configuration**: Enables JSON body parsing globally using express.json().
-- **Enhanced Route Definitions**: Implements health check endpoints and modular authentication/user management routes.
+- **Enhanced Route Definitions**: Implements health check endpoints and modular routers for all business logic.
 - **Centralized Error Handling**: Provides consistent error response formatting and specific error type handling.
-- **Environment Variables**: Uses dotenv to load .env values at startup; PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_LOG, DB_TIMEZONE, JWT_SECRET, and JWT_EXPIRES_IN are supported.
-- **Lifecycle Management**: Starts database connections before listening on the configured port and logs the running URL.
+- **Environment Variables**: Uses dotenv to load .env values at startup; PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DB_LOG, DB_TIMEZONE, JWT_SECRET, JWT_EXPIRES_IN, MQTT_URL, MQTT_TOPIC_BASE, RFID_OFFLINE_TIMEOUT_MS are supported.
+- **Lifecycle Management**: Starts database connections, MQTT bridge, and SSE ping services before listening on the configured port.
 
 Key implementation references:
-- Server creation and port resolution: [app.js:7-8](file://backend/app.js#L7-L8)
-- Database import and connection: [app.js:3](file://backend/app.js#L3), [app.js:32](file://backend/app.js#L32)
-- JSON middleware setup: [app.js:10](file://backend/app.js#L10)
-- Health endpoint: [app.js:12-14](file://backend/app.js#L12-L14)
-- Database health endpoint: [app.js:16-23](file://backend/app.js#L16-L23)
-- Hello endpoint: [app.js:25-27](file://backend/app.js#L25-L27)
-- Auth router mounting: [app.js:29](file://backend/app.js#L29)
-- Users router mounting: [app.js:30](file://backend/app.js#L30)
-- Server listen and logging: [app.js:34-36](file://backend/app.js#L34-L36)
+- Server creation and port resolution: [app.js:13-14](file://backend/app.js#L13-L14)
+- Database import and connection: [app.js:3](file://backend/app.js#L3), [app.js:43](file://backend/app.js#L43)
+- MQTT bridge initialization: [app.js:4](file://backend/app.js#L4), [app.js:45](file://backend/app.js#L45)
+- JSON middleware setup: [app.js:16](file://backend/app.js#L16)
+- Health endpoint: [app.js:18-20](file://backend/app.js#L18-L20)
+- Database health endpoint: [app.js:22-29](file://backend/app.js#L22-L29)
+- Hello endpoint: [app.js:31-33](file://backend/app.js#L31-L33)
+- Route mounting: [app.js:35-41](file://backend/app.js#L35-L41)
+- Server listen and logging: [app.js:48-50](file://backend/app.js#L48-L50)
+- Shutdown handling: [app.js:52-61](file://backend/app.js#L52-L61)
 - dotenv import: [app.js:1](file://backend/app.js#L1)
 
 **Section sources**
-- [app.js:1-37](file://backend/app.js#L1-L37)
+- [app.js:1-62](file://backend/app.js#L1-L62)
 
 ## Architecture Overview
-The backend follows a comprehensive request-response pattern with integrated authentication and database management:
+The backend follows a comprehensive request-response pattern with integrated authentication, MQTT communication, and real-time updates:
 - On startup, dotenv loads environment variables.
 - Express is initialized and JSON parsing middleware is registered.
 - Database connection is established with retry logic before starting the server.
-- Routes are defined for health checks and mounted routers for authentication and user management.
+- MQTT bridge connects to broker and subscribes to device topics.
+- Routes are defined for health checks and mounted routers for all business logic.
+- SSE ping service starts for real-time dashboard updates.
 - The server listens on the configured port and responds to incoming requests.
 
 ```mermaid
 sequenceDiagram
 participant Client as "HTTP Client"
+participant MQTT as "MQTT Broker"
+participant Device as "ESP32 Device"
 participant App as "Express App"
 participant JSONMW as "express.json()"
 participant Health as "GET /api/health"
@@ -123,6 +165,8 @@ participant DBHealth as "GET /api/health/database"
 participant Hello as "GET /api/hello"
 participant Auth as "POST /api/auth/login"
 participant Users as "User Management"
+participant RFID as "RFID Control"
+participant Helm as "Helm Management"
 participant DBConn as "Database Connection"
 Note over App : Startup Sequence
 App->>App : Load dotenv/config
@@ -135,6 +179,10 @@ App->>DBHealth : Define route
 App->>Hello : Define route
 App->>Auth : Mount auth router
 App->>Users : Mount users router
+App->>RFID : Mount rfid router
+App->>Helm : Mount helm router
+App->>App : Start MQTT bridge
+App->>App : Start SSE ping
 App->>App : Listen on PORT
 Note over Client,App : Request Flow
 Client->>App : GET /api/health
@@ -142,27 +190,164 @@ App->>JSONMW : Parse JSON bodies (if any)
 JSONMW-->>App : Continue
 App->>Health : Handle request
 Health-->>Client : { status : "ok" }
-Client->>App : POST /api/auth/login
-App->>JSONMW : Parse JSON bodies
-JSONMW-->>App : Continue
-App->>Auth : Handle authentication
-Auth->>DBConn : Verify user credentials
-DBConn-->>Auth : User data
-Auth-->>Client : { token, user }
-Client->>App : GET /api/users
-App->>JSONMW : Parse JSON bodies (if any)
-JSONMW-->>App : Continue
-App->>Users : Handle user request
-Users->>DBConn : Query database
-DBConn-->>Users : User data
-Users-->>Client : { status : "ok", data : [...] }
+Note over MQTT,Device : MQTT Communication
+Device->>MQTT : Publish telemetry/status
+MQTT->>App : Forward to subscribed topics
+App->>App : Process telemetry data
+App->>DBConn : Update helmet records
+Note over Client,App : Real-time Updates
+Client->>App : GET /api/rfid/events
+App->>App : Establish SSE connection
+App->>App : Push snapshot updates
+App-->>Client : Stream real-time data
 ```
 
 **Diagram sources**
-- [app.js:1-37](file://backend/app.js#L1-L37)
-- [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
-- [users.js:65-167](file://backend/routes/users.js#L65-L167)
-- [database.js:28-45](file://backend/config/database.js#L28-L45)
+- [app.js:1-62](file://backend/app.js#L1-L62)
+- [mqttBridge.js:18-85](file://backend/lib/mqttBridge.js#L18-L85)
+- [rfidStore.js:275-305](file://backend/lib/rfidStore.js#L275-L305)
+- [helmService.js:93-117](file://backend/lib/helmService.js#L93-L117)
+- [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
+
+## MQTT Broker Integration
+
+### Bidirectional Device Communication
+The MQTT bridge provides seamless communication between the backend and ESP32 devices:
+
+- **Connection Management**: Establishes persistent MQTT client connection with automatic reconnection and keepalive settings.
+- **Topic Subscription**: Subscribes to device telemetry and status topics with wildcard patterns for multiple devices.
+- **Message Processing**: Handles incoming telemetry data including RFID scans, device status, and heartbeat signals.
+- **Command Publishing**: Sends control commands to devices with idempotent sequence numbers and retained messages.
+- **Error Handling**: Comprehensive error handling for connection issues, message parsing failures, and device disconnections.
+
+Key implementation references:
+- MQTT client initialization: [mqttBridge.js:23-28](file://backend/lib/mqttBridge.js#L23-L28)
+- Topic subscription: [mqttBridge.js:35-43](file://backend/lib/mqttBridge.js#L35-L43)
+- Message processing: [mqttBridge.js:46-69](file://backend/lib/mqttBridge.js#L46-L69)
+- Command publishing: [mqttBridge.js:87-118](file://backend/lib/mqttBridge.js#L87-L118)
+- Connection lifecycle: [mqttBridge.js:71-84](file://backend/lib/mqttBridge.js#L71-L84)
+
+```mermaid
+flowchart TD
+Start(["MQTT Bridge Start"]) --> Connect["Connect to MQTT Broker"]
+Connect --> Subscribe["Subscribe to Topics"]
+Subscribe --> WaitMessage["Wait for Messages"]
+WaitMessage --> MessageReceived{"Message Received?"}
+MessageReceived --> |No| WaitMessage
+MessageReceived --> |Yes| ParseTopic["Parse Topic & Device ID"]
+ParseTopic --> CheckKind{"Message Kind"}
+CheckKind --> |telemetry| ProcessTelemetry["Process RFID Telemetry"]
+CheckKind --> |status| ProcessStatus["Update Device Status"]
+ProcessTelemetry --> HandleEsp32["Handle ESP32 Payload"]
+HandleEsp32 --> DedupeCheck{"Duplicate Check"}
+DedupeCheck --> |Duplicate| LogDuplicate["Log Duplicate Read"]
+DedupeCheck --> |New| UpdateTagIndex["Update Tag Index"]
+UpdateTagIndex --> ProcessScan["Process Helmet Scan"]
+ProcessStatus --> Broadcast["Broadcast State Change"]
+ProcessScan --> Broadcast
+LogDuplicate --> Broadcast
+Broadcast --> WaitMessage
+```
+
+**Diagram sources**
+- [mqttBridge.js:18-85](file://backend/lib/mqttBridge.js#L18-L85)
+- [rfidStore.js:127-273](file://backend/lib/rfidStore.js#L127-L273)
+
+**Section sources**
+- [mqttBridge.js:1-130](file://backend/lib/mqttBridge.js#L1-L130)
+
+## RFID State Management
+
+### In-Memory State Engine
+The RFID store maintains comprehensive state for RFID tag tracking and device communication:
+
+- **Tag Indexing**: Maps unique EPC codes to statistics including RSSI, PC values, and timestamps.
+- **Deduplication Logic**: Prevents duplicate RFID reads within configurable time windows per EPC.
+- **Activity Tracking**: Maintains recent activities with circular buffer for memory efficiency.
+- **Device Status**: Tracks device online/offline status with timeout-based offline detection.
+- **Command State**: Manages scan mode control (single/multi/idle) with sequence numbering.
+- **Record Mode**: Supports different recording modes (registrasi, finish_good, muat) for helmet workflow.
+- **Statistics Collection**: Tracks total packets, reads, duplicates, and unique tag counts.
+
+Key implementation references:
+- State initialization: [rfidStore.js:19-48](file://backend/lib/rfidStore.js#L19-L48)
+- Tag indexing: [rfidStore.js:25-29](file://backend/lib/rfidStore.js#L25-L29)
+- Deduplication logic: [rfidStore.js:174-247](file://backend/lib/rfidStore.js#L174-L247)
+- Activity tracking: [rfidStore.js:233-242](file://backend/lib/rfidStore.js#L233-L242)
+- Command state: [rfidStore.js:32-36](file://backend/lib/rfidStore.js#L32-L36)
+- Record mode: [rfidStore.js:42-47](file://backend/lib/rfidStore.js#L42-L47)
+
+```mermaid
+flowchart TD
+Start(["RFID Data Processing"]) --> ParsePayload["Parse ESP32 Payload"]
+ParsePayload --> ExtractFields["Extract Device ID, RFID, Event"]
+ExtractFields --> NormalizeData["Normalize & Validate Fields"]
+NormalizeData --> UpdateLatest["Update Latest Data"]
+UpdateLatest --> CheckRFID{"Has RFID Code?"}
+CheckRFID --> |Yes| DedupeCheck["Check for Duplicate"]
+CheckRFID --> |No| UpdateHeartbeat["Update Heartbeat"]
+DedupeCheck --> IsDuplicate{"Within Time Window?"}
+IsDuplicate --> |Yes| IncrementDuplicates["Increment Duplicate Count"]
+IsDuplicate --> |No| UpdateTagStats["Update Tag Statistics"]
+UpdateTagStats --> AddActivity["Add to Activity Log"]
+AddActivity --> TrimActivities["Trim to Max Activities"]
+UpdateHeartbeat --> BroadcastState["Broadcast State Change"]
+IncrementDuplicates --> BroadcastState
+TrimActivities --> BroadcastState
+BroadcastState --> End(["State Updated"])
+```
+
+**Diagram sources**
+- [rfidStore.js:127-273](file://backend/lib/rfidStore.js#L127-L273)
+
+**Section sources**
+- [rfidStore.js:1-404](file://backend/lib/rfidStore.js#L1-L404)
+
+## Helmet Registration Service
+
+### Workflow Management
+The helmet service implements complete workflow management for helmet lifecycle tracking:
+
+- **Status Transitions**: Enforces strict state machine for helmet progression (terdaftar → finish_good → keluar).
+- **Workflow Validation**: Validates each transition based on current status and workflow rules.
+- **Concurrency Control**: Uses atomic updates to prevent race conditions during concurrent scans.
+- **Registration Process**: Handles new helmet registration with color and variant assignment.
+- **Finish Good Processing**: Marks helmets as finished when they pass quality inspection.
+- **Exit Processing**: Records when helmets leave the facility with timestamp tracking.
+- **Scan Logging**: Records all scan attempts with results and explanations for audit trail.
+
+Key implementation references:
+- Status constants: [helmService.js:4](file://backend/lib/helmService.js#L4)
+- Include configuration: [helmService.js:4-7](file://backend/lib/helmService.js#L4-L7)
+- Status transitions: [helmService.js:35-42](file://backend/lib/helmService.js#L35-L42)
+- Decision logic: [helmService.js:44-91](file://backend/lib/helmService.js#L44-L91)
+- Scan processing: [helmService.js:93-117](file://backend/lib/helmService.js#L93-L117)
+
+```mermaid
+stateDiagram-v2
+[*] --> terdaftar : New Registration
+terdaftar --> finish_good : Finish Good Scan
+finish_good --> keluar : Exit Scan
+keluar --> [*] : Completed
+note right of terdaftar
+Initial state after registration
+Can be deleted if still registered
+end note
+note right of finish_good
+Quality inspection passed
+Cannot go back to registered
+end note
+note right of keluar
+Final state - helmet left facility
+Cannot be modified further
+end note
+```
+
+**Diagram sources**
+- [helmService.js:35-91](file://backend/lib/helmService.js#L35-L91)
+
+**Section sources**
+- [helmService.js:1-117](file://backend/lib/helmService.js#L1-L117)
 
 ## Authentication System
 
@@ -249,41 +434,70 @@ DeleteUser --> NoContent["Return 204 No Content"]
 **Section sources**
 - [users.js:1-170](file://backend/routes/users.js#L1-L170)
 
-## Error Handling Strategy
+## Master Data Management
 
-### Centralized Error Management
-The application implements a centralized error handling system that provides consistent error responses across all endpoints:
+### Generic CRUD Router
+The master data system provides reusable CRUD operations for simple master tables:
 
-- **Standardized Format**: All errors follow a consistent `{status: 'error', message}` response format.
-- **Specific Error Types**: Handles different error types appropriately:
-  - `SequelizeUniqueConstraintError`: Returns 409 Conflict for duplicate emails.
-  - `SequelizeValidationError`: Returns 400 Bad Request with validation error details.
-  - Generic errors: Returns 503 Service Unavailable with error messages.
-- **Helper Functions**: Provides `fail()` for manual error responses and `failFromError()` for automatic error processing.
-- **Consistent Status Codes**: Maps database and validation errors to appropriate HTTP status codes.
+- **Generic Implementation**: Reusable router factory for tables with id and unique name fields.
+- **Validation**: Built-in validation for name fields with configurable maximum length.
+- **Conflict Handling**: Automatic detection and handling of duplicate entries.
+- **Foreign Key Protection**: Prevents deletion of master records that are still referenced.
+- **Ordering**: Consistent alphabetical ordering for list operations.
 
 Key implementation references:
-- Error helper functions: [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
-- Unique constraint handling: [errors.js:6-8](file://backend/lib/errors.js#L6-L8)
-- Validation error handling: [errors.js:10-12](file://backend/lib/errors.js#L10-L12)
-- Default error handling: [errors.js:14](file://backend/lib/errors.js#L14)
+- Router factory: [master.js:26-112](file://backend/routes/master.js#L26-L112)
+- Name validation: [master.js:11-23](file://backend/routes/master.js#L11-L23)
+- Conflict handling: [master.js:54-55](file://backend/routes/master.js#L54-L55), [master.js:80-82](file://backend/routes/master.js#L80-L82)
+- Foreign key protection: [master.js:103-108](file://backend/routes/master.js#L103-L108)
+
+**Section sources**
+- [master.js:1-113](file://backend/routes/master.js#L1-L113)
+
+## Real-time Communication
+
+### Server-Sent Events (SSE)
+The backend implements SSE for real-time dashboard updates without polling:
+
+- **Event Streaming**: Pushes state changes to connected clients automatically.
+- **Client Management**: Tracks active SSE connections and handles disconnections gracefully.
+- **Ping Mechanism**: Regular ping messages to maintain connection health.
+- **Initial Snapshot**: Sends complete state snapshot on connection establishment.
+- **Error Handling**: Removes failed connections and logs errors without affecting other clients.
+
+Key implementation references:
+- SSE client management: [rfid.js:18-37](file://backend/routes/rfid.js#L18-L37)
+- Event streaming endpoint: [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
+- Ping service: [rfid.js:39-47](file://backend/routes/rfid.js#L39-L47)
 
 ```mermaid
-flowchart TD
-Start(["Error Occurs"]) --> CheckType{"Error Type?"}
-CheckType --> |SequelizeUniqueConstraintError| Return409["Return 409 Conflict<br/>'Email sudah terdaftar'"]
-CheckType --> |SequelizeValidationError| Return400["Return 400 Bad Request<br/>Validation messages"]
-CheckType --> |Other Errors| Return503["Return 503 Service Unavailable<br/>Error message"]
-Return409 --> End(["Error Response"])
-Return400 --> End
-Return503 --> End
+sequenceDiagram
+participant Browser as "Dashboard Browser"
+participant SSE as "SSE Endpoint"
+participant Store as "RFID Store"
+participant MQTT as "MQTT Bridge"
+Note over Browser,SSE : Connection Establishment
+Browser->>SSE : GET /api/rfid/events
+SSE->>SSE : Initialize SSE headers
+SSE->>Store : Subscribe to state changes
+Store-->>SSE : Initial snapshot
+SSE-->>Browser : data : {snapshot}
+Note over Store,MQTT : State Updates
+MQTT->>Store : Process telemetry/status
+Store->>SSE : Broadcast state change
+SSE->>Browser : data : {updated_snapshot}
+Note over Browser,SSE : Connection Maintenance
+SSE->>Browser : : ping\n\n (every 20s)
+Browser->>SSE : Connection close
+SSE->>Store : Unsubscribe listener
 ```
 
 **Diagram sources**
-- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
+- [rfid.js:18-70](file://backend/routes/rfid.js#L18-L70)
+- [rfidStore.js:51-74](file://backend/lib/rfidStore.js#L51-L74)
 
 **Section sources**
-- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
+- [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
 
 ## Database Layer Architecture
 
@@ -337,6 +551,25 @@ ThrowError --> Error["Application Error"]
 **Section sources**
 - [database.js:28-45](file://backend/config/database.js#L28-L45)
 
+### Helm Tracking Database Schema
+The database schema supports complete helmet tracking workflow:
+
+- **Helm Table**: Stores helmet records with EPC codes, color/variant associations, status tracking, and timestamps.
+- **Scan Log Table**: Records all RFID scan attempts with results, explanations, and device information.
+- **Master Tables**: Warna (color) and Varian (variant) tables with unique constraints.
+- **Relationships**: Proper foreign key relationships with cascade and restrict policies.
+- **Indexes**: Optimized indexes for frequently queried columns like status and created_at.
+
+Key schema references:
+- Helm model definition: [helm.js:8-53](file://backend/models/helm.js#L8-L53)
+- Scan log model definition: [scanLog.js:9-49](file://backend/models/scanLog.js#L9-L49)
+- Migration schema: [create-helm-tables.js:33-119](file://backend/database/migrations/20261205100000-create-helm-tables.js#L33-L119)
+
+**Section sources**
+- [helm.js:1-56](file://backend/models/helm.js#L1-L56)
+- [scanLog.js:1-52](file://backend/models/scanLog.js#L1-L52)
+- [create-helm-tables.js:1-127](file://backend/database/migrations/20261205100000-create-helm-tables.js#L1-L127)
+
 ## Migration System
 
 ### Umzug Migration Framework
@@ -360,8 +593,44 @@ Available npm scripts:
 **Section sources**
 - [migrate.js:1-46](file://backend/scripts/migrate.js#L1-L46)
 
+## Error Handling Strategy
+
+### Centralized Error Management
+The application implements a centralized error handling system that provides consistent error responses across all endpoints:
+
+- **Standardized Format**: All errors follow a consistent `{status: 'error', message}` response format.
+- **Specific Error Types**: Handles different error types appropriately:
+  - `SequelizeUniqueConstraintError`: Returns 409 Conflict for duplicate emails.
+  - `SequelizeValidationError`: Returns 400 Bad Request with validation error details.
+  - Generic errors: Returns 503 Service Unavailable with error messages.
+- **Helper Functions**: Provides `fail()` for manual error responses and `failFromError()` for automatic error processing.
+- **Consistent Status Codes**: Maps database and validation errors to appropriate HTTP status codes.
+
+Key implementation references:
+- Error helper functions: [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
+- Unique constraint handling: [errors.js:6-8](file://backend/lib/errors.js#L6-L8)
+- Validation error handling: [errors.js:10-12](file://backend/lib/errors.js#L10-L12)
+- Default error handling: [errors.js:14](file://backend/lib/errors.js#L14)
+
+```mermaid
+flowchart TD
+Start(["Error Occurs"]) --> CheckType{"Error Type?"}
+CheckType --> |SequelizeUniqueConstraintError| Return409["Return 409 Conflict<br/>'Email sudah terdaftar'"]
+CheckType --> |SequelizeValidationError| Return400["Return 400 Bad Request<br/>Validation messages"]
+CheckType --> |Other Errors| Return503["Return 503 Service Unavailable<br/>Error message"]
+Return409 --> End(["Error Response"])
+Return400 --> End
+Return503 --> End
+```
+
+**Diagram sources**
+- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
+
+**Section sources**
+- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
+
 ## Dependency Analysis
-The backend depends on Express, dotenv, Sequelize ORM, MariaDB driver, Umzug for migrations, bcrypt for password hashing, and JWT for authentication. Scripts provide development, production, and database management entry points.
+The backend depends on Express, dotenv, Sequelize ORM, MariaDB driver, Umzug for migrations, bcrypt for password hashing, JWT for authentication, and MQTT client for device communication. Scripts provide development, production, and database management entry points.
 
 ```mermaid
 graph LR
@@ -372,29 +641,35 @@ P --> D4["mariadb"]
 P --> D5["umzug"]
 P --> D6["bcrypt"]
 P --> D7["jsonwebtoken"]
+P --> D8["mqtt"]
 A["app.js"] --> D1
 A --> D2
 A --> D3
+A --> D8
 M["scripts/migrate.js"] --> D5
 M --> D3
 C["config/database.js"] --> D3
 C --> D4
-AR["routes/auth.js"] --> D6
+AR["lib/auth.js"] --> D6
 AR --> D7
-UR["routes/users.js"] --> D6
+MB["lib/mqttBridge.js"] --> D8
+RS["lib/rfidStore.js"] --> D3
+HS["lib/helmService.js"] --> D3
 ```
 
 **Diagram sources**
-- [package.json:13-21](file://backend/package.json#L13-L21)
-- [app.js:1-3](file://backend/app.js#L1-L3)
+- [package.json:13-22](file://backend/package.json#L13-L22)
+- [app.js:1-11](file://backend/app.js#L1-L11)
 - [database.js:1-2](file://backend/config/database.js#L1-L2)
 - [migrate.js:1-2](file://backend/scripts/migrate.js#L1-L2)
-- [auth.js:1-3](file://backend/routes/auth.js#L1-L3)
-- [users.js:1-2](file://backend/routes/users.js#L1-L2)
+- [auth.js:1-3](file://backend/lib/auth.js#L1-L3)
+- [mqttBridge.js:1-9](file://backend/lib/mqttBridge.js#L1-L9)
+- [rfidStore.js:1-4](file://backend/lib/rfidStore.js#L1-L4)
+- [helmService.js:1-2](file://backend/lib/helmService.js#L1-L2)
 
 **Section sources**
-- [package.json:1-23](file://backend/package.json#L1-L23)
-- [app.js:1-3](file://backend/app.js#L1-L3)
+- [package.json:1-24](file://backend/package.json#L1-L24)
+- [app.js:1-11](file://backend/app.js#L1-L11)
 
 ## Performance Considerations
 - Keep middleware minimal and only enable what is necessary.
@@ -410,6 +685,19 @@ UR["routes/users.js"] --> D6
   - JWT token generation is lightweight and stateless.
   - bcrypt password hashing adds computational overhead but ensures security.
   - Consider implementing token caching strategies for high-traffic applications.
+- **MQTT Performance**:
+  - MQTT client uses connection pooling with automatic reconnection.
+  - Message processing is asynchronous to avoid blocking main thread.
+  - Consider scaling MQTT brokers horizontally for high device counts.
+- **RFID State Management**:
+  - In-memory state provides fast access but loses data on restart.
+  - Tag index uses Map for O(1) lookups and efficient iteration.
+  - Circular buffers limit memory usage for activities and duplicate logs.
+  - Configure deduplication window and max tracked tags based on expected volume.
+- **SSE Performance**:
+  - Event streaming avoids polling overhead for real-time updates.
+  - Client connection cleanup prevents memory leaks.
+  - Batch state updates to reduce network traffic.
 
 ## Security Considerations
 
@@ -424,6 +712,12 @@ UR["routes/users.js"] --> D6
 - **Database Credentials**: Database connection details should be managed securely through environment variables.
 - **Configuration Validation**: Application validates required environment variables at startup.
 
+### MQTT Security
+- **Broker Authentication**: MQTT broker should require authentication for device connections.
+- **Topic Access Control**: Implement ACLs to restrict which devices can publish/subscribe to specific topics.
+- **Network Security**: Use TLS encryption for MQTT connections in production environments.
+- **Device Identity**: Validate device IDs and implement device registration/authentication.
+
 **Section sources**
 - [auth.js:10-14](file://backend/routes/auth.js#L10-L14)
 - [users.js:104](file://backend/routes/users.js#L104)
@@ -433,7 +727,7 @@ UR["routes/users.js"] --> D6
 - Port conflicts:
   - Ensure no other process binds to the same PORT; verify the value loaded from environment variables.
 - Missing environment variables:
-  - Confirm .env exists and contains PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET; dotenv is imported at the top of app.js.
+  - Confirm .env exists and contains PORT, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, JWT_SECRET, MQTT_URL, MQTT_TOPIC_BASE, RFID_OFFLINE_TIMEOUT_MS; dotenv is imported at the top of app.js.
 - JSON parsing issues:
   - Verify Content-Type is set to application/json when sending JSON payloads.
 - 404 responses:
@@ -454,6 +748,26 @@ UR["routes/users.js"] --> D6
   - Ensure migration files are properly formatted and placed in the correct directory.
   - Check database permissions for migration operations.
   - Use `npm run db:status` to diagnose migration state.
+- MQTT connection issues:
+  - Verify MQTT_URL environment variable points to correct broker address.
+  - Check MQTT broker availability and network connectivity.
+  - Review MQTT topic base configuration (MQTT_TOPIC_BASE).
+  - Monitor MQTT client connection status and reconnection logs.
+- RFID state issues:
+  - Check RFID_OFFLINE_TIMEOUT_MS configuration for appropriate offline detection.
+  - Verify deduplication window settings (SERVER_DEDUPE_MS) to prevent false positives.
+  - Monitor tag index size and activity log limits for memory usage.
+  - Check device status and last seen timestamps for connectivity issues.
+- Helmet workflow issues:
+  - Verify record mode is set correctly before scanning.
+  - Check helmet status transitions for valid workflow progression.
+  - Review scan logs for detailed error messages and rejection reasons.
+  - Ensure color and variant master data exists before registration.
+- SSE connection issues:
+  - Verify browser supports EventSource API.
+  - Check network connectivity and firewall rules for long-lived connections.
+  - Monitor SSE client connection count and cleanup on disconnect.
+  - Review ping interval settings (SSE_PING_MS) for connection health.
 
 **Section sources**
 - [app.js:1-8](file://backend/app.js#L1-L8)
@@ -461,6 +775,9 @@ UR["routes/users.js"] --> D6
 - [database.js:4-26](file://backend/config/database.js#L4-L26)
 - [auth.js:10-14](file://backend/routes/auth.js#L10-L14)
 - [users.js:23-63](file://backend/routes/users.js#L23-L63)
+- [mqttBridge.js:11-12](file://backend/lib/mqttBridge.js#L11-L12)
+- [rfidStore.js:4-7](file://backend/lib/rfidStore.js#L4-L7)
+- [rfid.js:19](file://backend/routes/rfid.js#L19)
 
 ## Conclusion
-The backend is a comprehensive Express application with full authentication and user management capabilities using Sequelize ORM. It demonstrates server initialization, JSON middleware, enhanced route definitions with database health checks, environment configuration, schema migration capabilities, JWT-based authentication with bcrypt password hashing, and centralized error handling. The application includes robust connection management with retry logic, connection pooling for performance optimization, a complete migration system for schema version control, and comprehensive user management with proper security measures. To evolve toward production readiness, consider implementing rate limiting, advanced monitoring, and additional security layers as outlined above.
+The backend is a comprehensive Express application with full authentication, MQTT broker integration, RFID state management, and helmet tracking capabilities using Sequelize ORM. It demonstrates server initialization, JSON middleware, enhanced route definitions with database health checks, environment configuration, schema migration capabilities, JWT-based authentication with bcrypt password hashing, centralized error handling, real-time communication through SSE, and bidirectional MQTT communication. The application includes robust connection management with retry logic, connection pooling for performance optimization, a complete migration system for schema version control, comprehensive user management with proper security measures, and advanced RFID processing with deduplication and workflow management. To evolve toward production readiness, consider implementing rate limiting, advanced monitoring, additional security layers, MQTT broker clustering, and horizontal scaling for high device throughput scenarios.

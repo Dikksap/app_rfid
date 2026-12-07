@@ -49,16 +49,17 @@ Alur RFID: ESP32 → broker `mqtt` `:1883` → `backend/lib/mqttBridge.js` → s
 | `backend/routes/rfid.js` | Router `/api/rfid` (`data`, `events` SSE, `control`, `mode`, `reset`) | Menambah endpoint RFID |
 | `backend/lib/auth.js` | Middleware `requireAuth` (JWT Bearer atau `?token=`) | Mengubah aturan akses |
 | `backend/lib/helmService.js` | `processScan`: aturan tiga mode pencatatan helm + `scan_log` | Mengubah alur registrasi/finish good/muat |
-| `backend/routes/helm.js` | Router `/api/helm` (daftar, summary, registrasi, ubah, hapus) | Menambah endpoint data helm |
+| `backend/routes/helm.js` | Router `/api/helm` (daftar, summary, trend harian, registrasi, ubah, hapus) | Menambah endpoint data helm |
 | `backend/routes/master.js` | Factory `createMasterRouter` untuk `/api/warna` dan `/api/varian` | Menambah tabel master |
 | `backend/routes/scanLog.js` | Router `GET /api/scan-log` | Mengubah tampilan log scan |
 | `mqtt/mosquitto.conf` | Konfigurasi broker mosquitto dev | Mengubah listener / auth broker |
 | `backend/.env.example` | Daftar env yang dibaca backend | Menambah env baru |
 | `backend/Dockerfile` | Image dev backend (`node:22-alpine`, `npm ci`) | Menambah tool sistem di image |
 | `frontend/vite.config.js` | Proxy `/api`, `host`, `strictPort`, polling watcher | Mengubah target proxy / port |
-| `frontend/src/` | Kode React; `App.jsx` = definisi route, `pages/` = Login/Register/Dashboard, `components/` = panel mode, registrasi helm, data helm, master, perangkat RFID; `lib/` = sesi, `api.js` (fetch + Bearer), klien RFID & helm | Fitur UI |
+| `frontend/src/` | Kode React; `App.jsx` = definisi route, `pages/` = Login/Register/Dashboard, `components/` = ringkasan (`OverviewTab`, `TrendChart`), panel mode, registrasi helm, data helm, master, perangkat RFID; `lib/` = sesi, `api.js` (fetch + Bearer), klien RFID & helm | Fitur UI |
 | `docker-compose.yml` | Service `db`, `backend`, `frontend` + volume | Menambah service / env / port |
 | `.env.example` (root) | Variabel yang dibaca Compose | Menambah variabel Compose |
+| `DESIGN.md` | Sistem desain HelmTrack RFID (token warna, tipografi, spasi, radius, motion, voice) | Mengubah tampilan frontend |
 | `README.md` | Dokumentasi untuk manusia (Bahasa Indonesia) | Perubahan cara pakai |
 | `.qoder/repowiki/` | Wiki & knowledge card **hasil generate tool** | **Jangan edit manual** — regenerate |
 
@@ -500,6 +501,29 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 
 ---
 
+### [K-027] Sistem desain frontend dari DESIGN.md
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-07
+- **Topik**: struktur
+- **Path**: `frontend/src/index.css`, `frontend/src/App.css`, `frontend/src/pages/DashboardPage.jsx`
+- **Isi**: Token palet light `DESIGN.md` (warna, font, spasi, radius, motion) didefinisikan sebagai CSS variable `--color-*`, `--font-*`, `--space-*`, `--radius-*`, `--motion-*` di `:root` `frontend/src/index.css`, dan `App.css` hanya memakai variable tersebut. Font Outfit, Geist, dan Geist Mono dimuat dari Google Fonts lewat `<link>` di `frontend/index.html`, sehingga tanpa internet browser memakai font fallback sistem. `DashboardPage` memakai app shell: sidebar `.sidebar` 240px (drawer di bawah 960px, state `navOpen`) dan topbar `.shell__topbar` 64px; menu default adalah Ringkasan (`frontend/src/components/OverviewTab.jsx`, lihat K-028). `formatTime` di `frontend/src/lib/helm.js` menghasilkan format 24 jam `dd/MM/yyyy HH:mm:ss WIB` (zona `Asia/Jakarta`). Folder `components/` yang disebut `DESIGN.md` tidak ada di repo.
+- **Verifikasi**: `grep -n "\-\-color-primary:" frontend/src/index.css` dan `docker compose exec frontend npm run lint && docker compose exec frontend npm run build`.
+- **Perubahan terakhir**: 2026-12-07 — menu Ringkasan ditambahkan sebagai tab default dashboard.
+
+---
+
+### [K-028] Endpoint tren harian /api/helm/trend + menu Ringkasan
+
+- **Status**: aktif
+- **Diverifikasi**: 2026-12-07
+- **Topik**: runtime
+- **Path**: `backend/routes/helm.js`, `frontend/src/components/OverviewTab.jsx`, `frontend/src/components/TrendChart.jsx`
+- **Isi**: `GET /api/helm/trend?hari=<1-90>&offset=<menit>` (default 7 dan 0, di luar rentang → 400) menghitung jumlah `finish_good_at` dan `keluar_at` per tanggal lokal klien lewat `DATE(DATE_ADD(kolom, INTERVAL offset MINUTE))`, mengisi hari kosong dengan 0, dan membalas `{ hari, items: [{ tanggal, finishGood, keluar }] }`. Klien mengirim `offset` = `-getTimezoneOffset()` dari `fetchTrend` di `frontend/src/lib/helm.js`. `OverviewTab` menampilkan KPI (`/api/helm/summary`), grafik `TrendChart` (SVG tanpa dependency, warna `--chart-finish-good` `#29a195` dan `--chart-keluar` `#0069de` yang lolos validator palet dataviz), status live dari snapshot SSE, dan 10 log terakhir; semua dimuat ulang saat `lastScan.time` berubah.
+- **Verifikasi**: `curl -s "localhost:3000/api/helm/trend?hari=7&offset=420" -H "Authorization: Bearer $TOKEN"` menghasilkan 7 item; `hari=0` → 400; tanpa token → 401.
+
+---
+
 ## 8. Riwayat AGENTS.md
 
 | Tanggal | Operasi | Ringkasan |
@@ -523,3 +547,6 @@ Sesudah penghapusan, pastikan tidak ada entry lain yang merujuk nomor tersebut; 
 | 2026-12-05 | ADD | K-025: alur `processScan` tiga mode pencatatan helm |
 | 2026-12-05 | ADD | K-026: middleware `requireAuth` + token SSE lewat query |
 | 2026-12-05 | EDIT | K-015 (users kini perlu login kecuali POST) dan K-022 (guard, `POST /mode`, perbaikan shutdown SSE) |
+| 2026-12-07 | ADD | K-027: sistem desain `DESIGN.md` diterapkan ke frontend (token CSS, Google Fonts, app shell sidebar); `DESIGN.md` masuk peta file |
+| 2026-12-07 | ADD | K-028: endpoint `GET /api/helm/trend` + menu Ringkasan (`OverviewTab`, `TrendChart`) |
+| 2026-12-07 | EDIT | K-027: menu Ringkasan menjadi tab default dashboard; peta file §2 diperbarui |

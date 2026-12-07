@@ -1,15 +1,78 @@
+/* Token dari DESIGN.md (HelmTrack RFID, palet light) */
 :root {
-  font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
-  color: #334155;
-  background: #f5f7fb;
+  --color-primary: #9b2f00;
+  --color-on-primary: #fff;
+  --color-primary-container: #c2410c;
+  --color-on-primary-container: #ffece7;
+  --color-secondary: #006a61;
+  --color-secondary-container: #86f2e4;
+  --color-on-secondary-container: #006f66;
+  --color-error: #ba1a1a;
+  --color-on-error: #fff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+  --color-success: #15803d;
+  --color-success-container: #dcfce7;
+  --color-on-success-container: #14532d;
+  --color-warning: #b45309;
+  --color-warning-container: #fef3c7;
+  --color-on-warning-container: #78350f;
+  --color-surface: #faf9f6;
+  --color-surface-dim: #dbdad7;
+  --color-surface-container-lowest: #fff;
+  --color-surface-container-low: #f4f3f1;
+  --color-surface-container: #efeeeb;
+  --color-surface-container-high: #e9e8e5;
+  --color-surface-container-highest: #e3e2e0;
+  --color-on-surface: #1a1c1a;
+  --color-on-surface-variant: #59413a;
+  --color-outline: #8d7168;
+  --color-outline-variant: #e1bfb5;
+  --color-inverse-surface: #2f312f;
+  --color-inverse-on-surface: #f1f1ee;
+  --color-inverse-primary: #ffb59d;
+  --color-tertiary: #0051af;
+  --color-scrim: rgb(0 0 0 / 40%);
+
+  /* Seri grafik: lolos uji scripts/validate_palette.js (dataviz) di atas #fff */
+  --chart-finish-good: #29a195;
+  --chart-keluar: #0069de;
+
+  --font-display: Outfit, ui-sans-serif, system-ui, sans-serif;
+  --font-body: Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, Consolas, monospace;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-section: 40px;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  --motion-state: 100ms ease-out;
+  --motion-enter: 200ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-exit: 150ms cubic-bezier(0.3, 0, 1, 1);
+
+  --sidebar-width: 240px;
+  --topbar-height: 64px;
+
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-on-surface);
+  background: var(--color-surface);
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  font-optical-sizing: auto;
 }
 
 * {

@@ -6,14 +6,10 @@ import {
   fetchSummary,
   formatTime,
   MODE_LABELS,
+  RESULT_BADGE,
+  RESULT_LABELS,
   STATUS_LABELS,
 } from '../lib/helm.js'
-
-const RESULT_BADGE = {
-  diterima: 'badge badge--ok',
-  diabaikan: 'badge',
-  ditolak: 'badge badge--danger',
-}
 
 function Stat({ label, value }) {
   return (
@@ -199,7 +195,7 @@ function HelmDataTab({ refreshKey }) {
                     <td>{MODE_LABELS[item.mode]}</td>
                     <td className="table__mono">{item.epc}</td>
                     <td>
-                      <span className={RESULT_BADGE[item.hasil]}>{item.hasil}</span>
+                      <span className={RESULT_BADGE[item.hasil]}>{RESULT_LABELS[item.hasil]}</span>
                     </td>
                     <td>{item.keterangan}</td>
                   </tr>

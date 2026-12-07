@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { Op } from 'sequelize'
+import { col, fn, literal, Op } from 'sequelize'
 import { requireAuth } from '../lib/auth.js'
 import { fail, failFromError } from '../lib/errors.js'
 import { findHelmById, HELM_INCLUDE } from '../lib/helmService.js'
@@ -99,6 +99,74 @@ router.get('/summary', async (request, response) => {
         keluarHariIni,
       },
     })
+  } catch (error) {
+    failFromError(response, error)
+  }
+})
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function readIntParam(raw, fallback, min, max) {
+  if (raw === undefined || raw === '') {
+    return fallback
+  }
+
+  const value = Number(raw)
+
+  return Number.isInteger(value) && value >= min && value <= max ? value : null
+}
+
+// Hitung per tanggal lokal klien: kolom digeser `offset` menit sebelum DATE().
+function countPerDay(attribute, column, offset, since) {
+  return Helm.findAll({
+    attributes: [
+      [fn('DATE', literal(`DATE_ADD(\`${column}\`, INTERVAL ${offset} MINUTE)`)), 'tanggal'],
+      [fn('COUNT', col('id')), 'jumlah'],
+    ],
+    where: { [attribute]: { [Op.gte]: since } },
+    group: ['tanggal'],
+    raw: true,
+  })
+}
+
+function toDateKey(value) {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10)
+}
+
+router.get('/trend', async (request, response) => {
+  const hari = readIntParam(request.query.hari, 7, 1, 90)
+  const offset = readIntParam(request.query.offset, 0, -840, 840)
+
+  if (hari === null || offset === null) {
+    return fail(response, 400, 'hari harus 1–90 dan offset -840–840 menit')
+  }
+
+  // Tengah malam lokal hari ini, dinyatakan dalam UTC
+  const localNow = Date.now() + offset * 60 * 1000
+  const localMidnight = Math.floor(localNow / DAY_MS) * DAY_MS
+  const firstDayLocal = localMidnight - (hari - 1) * DAY_MS
+  const since = new Date(firstDayLocal - offset * 60 * 1000)
+
+  try {
+    const [finishRows, keluarRows] = await Promise.all([
+      countPerDay('finishGoodAt', 'finish_good_at', offset, since),
+      countPerDay('keluarAt', 'keluar_at', offset, since),
+    ])
+
+    const finishMap = new Map(finishRows.map((row) => [toDateKey(row.tanggal), Number(row.jumlah)]))
+    const keluarMap = new Map(keluarRows.map((row) => [toDateKey(row.tanggal), Number(row.jumlah)]))
+
+    const items = Array.from({ length: hari }, (_, index) => {
+      const tanggal = new Date(firstDayLocal + index * DAY_MS).toISOString().slice(0, 10)
+
+      return {
+        tanggal,
+        finishGood: finishMap.get(tanggal) ?? 0,
+        keluar: keluarMap.get(tanggal) ?? 0,
+      }
+    })
+
+    response.json({ status: 'ok', data: { hari, items } })
   } catch (error) {
     failFromError(response, error)
   }

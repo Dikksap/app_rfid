@@ -4,6 +4,7 @@ import DevicePanels from '../components/DevicePanels.jsx'
 import HelmDataTab from '../components/HelmDataTab.jsx'
 import HelmRegisterForm from '../components/HelmRegisterForm.jsx'
 import MasterDataPanel from '../components/MasterDataPanel.jsx'
+import OverviewTab from '../components/OverviewTab.jsx'
 import RecordModePanel from '../components/RecordModePanel.jsx'
 import {
   connectRfidEvents,
@@ -15,6 +16,7 @@ import {
 import { clearSession, readSession } from '../lib/session.js'
 
 const TABS = [
+  { id: 'ringkasan', label: 'Ringkasan' },
   { id: 'scan', label: 'Pemindaian' },
   { id: 'data', label: 'Data helm' },
   { id: 'master', label: 'Master data' },
@@ -58,7 +60,8 @@ function DashboardPage() {
   const [snapshot, setSnapshot] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [tab, setTab] = useState('scan')
+  const [tab, setTab] = useState('ringkasan')
+  const [navOpen, setNavOpen] = useState(false)
 
   useEffect(() => {
     if (!session) {
@@ -140,64 +143,113 @@ function DashboardPage() {
     }
   }
 
-  return (
-    <main className="app">
-      <header className="topbar">
-        <div>
-          <p className="eyebrow">PENCATATAN HELM RFID</p>
-          <h1 className="app__title">Produksi &amp; pemuatan helm</h1>
-        </div>
+  const activeTab = TABS.find((item) => item.id === tab)
 
-        <div className="topbar__user">
-          <span>{session.user.nama}</span>
-          <button type="button" className="button button--ghost button--small" onClick={handleLogout}>
+  return (
+    <div className={`shell${navOpen ? ' shell--nav-open' : ''}`}>
+      <aside className="sidebar" id="sidebar">
+        <p className="brand">
+          <span className="brand__mark" aria-hidden="true">
+            H
+          </span>
+          HelmTrack RFID
+        </p>
+
+        <nav className="nav" aria-label="Menu utama">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav__item${tab === item.id ? ' nav__item--active' : ''}`}
+              aria-current={tab === item.id ? 'page' : undefined}
+              onClick={() => {
+                setTab(item.id)
+                setNavOpen(false)
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar__footer">
+          <span className="sidebar__user">{session.user.nama}</span>
+          <button type="button" className="button button--small sidebar__logout" onClick={handleLogout}>
             Keluar
           </button>
         </div>
-      </header>
+      </aside>
 
-      <div className="tabs">
-        {TABS.map((item) => (
+      <button
+        type="button"
+        className="shell__scrim"
+        aria-label="Tutup menu"
+        tabIndex={-1}
+        onClick={() => setNavOpen(false)}
+      />
+
+      <div className="shell__main">
+        <header className="shell__topbar">
           <button
-            key={item.id}
             type="button"
-            className={`tabs__button${tab === item.id ? ' tabs__button--active' : ''}`}
-            aria-pressed={tab === item.id}
-            onClick={() => setTab(item.id)}
+            className="button button--ghost button--small shell__menu"
+            aria-controls="sidebar"
+            aria-expanded={navOpen}
+            onClick={() => setNavOpen((open) => !open)}
           >
-            {item.label}
+            Menu
           </button>
-        ))}
+          <h1 className="shell__title">{activeTab.label}</h1>
+
+          <div className="shell__status">
+            <span className="monitor-status__meta">
+              Broker MQTT {data.brokerConnected ? 'terhubung' : 'terputus'}
+            </span>
+            <span className={`badge badge--dot badge--${data.online ? 'online' : 'warn'}`}>
+              Gerbang UHF {data.online ? 'online' : 'offline'}
+            </span>
+          </div>
+        </header>
+
+        <main className="shell__content">
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          {tab === 'ringkasan' ? (
+            <OverviewTab
+              snapshot={data}
+              refreshKey={data.lastScan?.time ?? ''}
+              onOpenData={() => setTab('data')}
+            />
+          ) : null}
+
+          {tab === 'scan' ? (
+            <>
+              <RecordModePanel
+                mode={data.recordMode}
+                lastScan={data.lastScan}
+                busy={busy}
+                onChangeMode={handleChangeMode}
+              />
+              {data.recordMode === 'registrasi' ? <HelmRegisterForm pendingEpc={data.pendingEpc} /> : null}
+              <DevicePanels snapshot={data} busy={busy} onControl={handleControl} onReset={handleReset} />
+            </>
+          ) : null}
+
+          {tab === 'data' ? <HelmDataTab refreshKey={data.lastScan?.time ?? ''} /> : null}
+
+          {tab === 'master' ? (
+            <>
+              <MasterDataPanel kind="warna" title="Warna" maxLength={50} />
+              <MasterDataPanel kind="varian" title="Varian" maxLength={100} />
+            </>
+          ) : null}
+        </main>
       </div>
-
-      {error ? (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {tab === 'scan' ? (
-        <>
-          <RecordModePanel
-            mode={data.recordMode}
-            lastScan={data.lastScan}
-            busy={busy}
-            onChangeMode={handleChangeMode}
-          />
-          {data.recordMode === 'registrasi' ? <HelmRegisterForm pendingEpc={data.pendingEpc} /> : null}
-          <DevicePanels snapshot={data} busy={busy} onControl={handleControl} onReset={handleReset} />
-        </>
-      ) : null}
-
-      {tab === 'data' ? <HelmDataTab refreshKey={data.lastScan?.time ?? ''} /> : null}
-
-      {tab === 'master' ? (
-        <>
-          <MasterDataPanel kind="warna" title="Warna" maxLength={50} />
-          <MasterDataPanel kind="varian" title="Varian" maxLength={100} />
-        </>
-      ) : null}
-    </main>
+    </div>
   )
 }
 

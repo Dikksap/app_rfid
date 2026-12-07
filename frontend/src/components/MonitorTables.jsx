@@ -1,6 +1,4 @@
-function formatTime(value) {
-  return value ? new Date(value).toLocaleString('id-ID') : '-'
-}
+import { formatTime } from '../lib/helm.js'
 
 function MonitorTables({ tags, activities }) {
   return (

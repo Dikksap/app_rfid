@@ -45,8 +45,14 @@ function LoginPage() {
   return (
     <main className="page">
       <section className="card">
-        <p className="eyebrow">MASUK KE APLIKASI</p>
-        <h1>Login</h1>
+        <p className="brand">
+          <span className="brand__mark" aria-hidden="true">
+            H
+          </span>
+          HelmTrack RFID
+        </p>
+        <p className="eyebrow">Masuk ke aplikasi</p>
+        <h1>Masuk</h1>
         <p className="intro">Gunakan email dan password yang sudah terdaftar.</p>
 
         <form className="form" onSubmit={handleSubmit}>

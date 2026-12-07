@@ -5,22 +5,34 @@
 - [app.js](file://backend/app.js)
 - [auth.js](file://backend/routes/auth.js)
 - [users.js](file://backend/routes/users.js)
-- [user.js](file://backend/models/user.js)
+- [rfid.js](file://backend/routes/rfid.js)
+- [helm.js](file://backend/routes/helm.js)
+- [master.js](file://backend/routes/master.js)
+- [scanLog.js](file://backend/routes/scanLog.js)
+- [auth.js](file://backend/lib/auth.js)
 - [errors.js](file://backend/lib/errors.js)
 - [database.js](file://backend/config/database.js)
+- [api.js](file://frontend/src/lib/api.js)
+- [session.js](file://frontend/src/lib/session.js)
+- [helm.js](file://frontend/src/lib/helm.js)
+- [rfid.js](file://frontend/src/lib/rfid.js)
 - [LoginPage.jsx](file://frontend/src/pages/LoginPage.jsx)
 - [RegisterPage.jsx](file://frontend/src/pages/RegisterPage.jsx)
-- [session.js](file://frontend/src/lib/session.js)
-- [package.json (frontend)](file://frontend/package.json)
+- [DashboardPage.jsx](file://frontend/src/pages/DashboardPage.jsx)
+- [MasterDataPanel.jsx](file://frontend/src/components/MasterDataPanel.jsx)
+- [HelmDataTab.jsx](file://frontend/src/components/HelmDataTab.jsx)
+- [DevicePanels.jsx](file://frontend/src/components/DevicePanels.jsx)
 </cite>
 
 ## Update Summary
 **Changes Made**   
-- Updated authentication endpoints documentation with JWT-based login flow
-- Added comprehensive user management CRUD operations documentation
-- Replaced basic health check endpoints with production-ready endpoints including database health checks
-- Updated client-side integration examples to show authentication and user management flows
-- Enhanced error handling patterns and security considerations
+- Added comprehensive RFID operations endpoints with real-time SSE streaming
+- Documented helmet registration workflows with full CRUD operations
+- Added master data management endpoints for colors and variants
+- Included audit log access endpoints for scan history tracking
+- Enhanced JWT authentication middleware with SSE token support
+- Updated client-side integration examples for all new endpoints
+- Added real-time data streaming documentation with EventSource implementation
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -29,77 +41,98 @@
 4. [Architecture Overview](#architecture-overview)
 5. [Authentication Endpoints](#authentication-endpoints)
 6. [User Management Endpoints](#user-management-endpoints)
-7. [Health Check Endpoints](#health-check-endpoints)
-8. [Client-Side Integration](#client-side-integration)
-9. [Security Considerations](#security-considerations)
-10. [Error Handling Patterns](#error-handling-patterns)
-11. [Troubleshooting Guide](#troubleshooting-guide)
-12. [Conclusion](#conclusion)
+7. [RFID Operations Endpoints](#rfid-operations-endpoints)
+8. [Helmet Registration Endpoints](#helmet-registration-endpoints)
+9. [Master Data Management Endpoints](#master-data-management-endpoints)
+10. [Audit Log Access Endpoints](#audit-log-access-endpoints)
+11. [Health Check Endpoints](#health-check-endpoints)
+12. [Real-Time Streaming with SSE](#real-time-streaming-with-sse)
+13. [Client-Side Integration](#client-side-integration)
+14. [Security Considerations](#security-considerations)
+15. [Error Handling Patterns](#error-handling-patterns)
+16. [Troubleshooting Guide](#troubleshooting-guide)
+17. [Conclusion](#conclusion)
 
 ## Introduction
-This document provides comprehensive API documentation for the backend endpoints, focusing on JWT-based authentication and user management functionality. The application includes secure authentication flows, comprehensive user CRUD operations, and production-ready health monitoring endpoints.
+This document provides comprehensive API documentation for the backend endpoints, focusing on RFID operations, helmet registration workflows, master data management, and audit log access. The application includes secure JWT-based authentication, real-time data streaming via Server-Sent Events (SSE), and production-ready health monitoring endpoints.
 
 The project is a full-stack application with:
-- Backend: Express server with JWT authentication, user management, and database connectivity
-- Frontend: React application using Vite that implements authentication flows and user interactions
+- Backend: Express server with JWT authentication, RFID operations, helmet management, master data CRUD, and SSE streaming
+- Frontend: React application using Vite that implements authentication flows, real-time monitoring, and data management interfaces
 
 **Section sources**
-- [app.js:1-37](file://backend/app.js#L1-L37)
-- [auth.js:1-49](file://backend/routes/auth.js#L1-L49)
-- [users.js:1-170](file://backend/routes/users.js#L1-L170)
+- [app.js:1-62](file://backend/app.js#L1-L62)
+- [auth.js:1-31](file://backend/routes/auth.js#L1-L31)
+- [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
+- [helm.js:1-186](file://backend/routes/helm.js#L1-L186)
 
 ## Project Structure
 At a high level:
-- backend/ contains the Express server with modular route handlers
-- frontend/ contains the React app built with Vite
-- Authentication is handled via JWT tokens stored in localStorage
-- User data is managed through RESTful endpoints with proper validation
+- backend/ contains the Express server with modular route handlers for RFID, helmets, master data, and audit logs
+- frontend/ contains the React app built with Vite with real-time monitoring capabilities
+- Authentication is handled via JWT tokens stored in localStorage with SSE token support
+- User data and operational data are managed through RESTful endpoints with proper validation
 
 ```mermaid
 graph TB
 subgraph "Frontend"
 FE["React App<br/>Vite Dev Server"]
 AUTH["Auth State<br/>localStorage"]
+SSE["EventSource<br/>Real-time Stream"]
 end
 subgraph "Backend"
 BE["Express Server<br/>Node.js"]
 AUTH_ROUTES["/api/auth/*<br/>JWT Authentication"]
 USER_ROUTES["/api/users/*<br/>CRUD Operations"]
+RFID_ROUTES["/api/rfid/*<br/>RFID Operations + SSE"]
+HELM_ROUTES["/api/helm/*<br/>Helmet Management"]
+MASTER_ROUTES["/api/warna,/api/varian<br/>Master Data CRUD"]
+LOG_ROUTES["/api/scan-log/*<br/>Audit Logs"]
 DB["MariaDB<br/>Sequelize ORM"]
+MQTT["MQTT Bridge<br/>ESP32 Communication"]
 end
 FE --> AUTH
 FE --> BE
+FE --> SSE
 BE --> AUTH_ROUTES
 BE --> USER_ROUTES
+BE --> RFID_ROUTES
+BE --> HELM_ROUTES
+BE --> MASTER_ROUTES
+BE --> LOG_ROUTES
 BE --> DB
+BE --> MQTT
 ```
 
 **Diagram sources**
-- [app.js:29-30](file://backend/app.js#L29-L30)
-- [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
-- [users.js:65-167](file://backend/routes/users.js#L65-L167)
+- [app.js:35-41](file://backend/app.js#L35-L41)
+- [rfid.js:16-117](file://backend/routes/rfid.js#L16-L117)
+- [helm.js:11-186](file://backend/routes/helm.js#L11-L186)
 
 **Section sources**
-- [app.js:1-37](file://backend/app.js#L1-L37)
-- [package.json (frontend):1-25](file://frontend/package.json#L1-L25)
+- [app.js:1-62](file://backend/app.js#L1-L62)
 
 ## Core Components
-- **Authentication System**: JWT-based authentication with secure password hashing
-- **User Management**: Complete CRUD operations with input validation
+- **Authentication System**: JWT-based authentication with secure password hashing and SSE token support
+- **RFID Operations**: Real-time RFID tag reading with control commands and status monitoring
+- **Helmet Management**: Complete CRUD operations for helmet registration with EPC tracking
+- **Master Data Management**: Generic CRUD router for colors and variants with validation
+- **Audit Logging**: Scan history tracking with filtering and pagination
+- **Real-time Streaming**: Server-Sent Events for live dashboard updates
 - **Health Monitoring**: Application and database health check endpoints
-- **Error Handling**: Centralized error handling with specific HTTP status codes
 
 Key responsibilities:
-- Backend: Secure authentication, user data management, database operations
-- Frontend: Authentication flows, session management, form validation
+- Backend: Secure authentication, RFID operations, helmet management, master data CRUD, audit logging, SSE streaming
+- Frontend: Authentication flows, session management, real-time monitoring, form validation, EventSource handling
 
 **Section sources**
-- [auth.js:9-46](file://backend/routes/auth.js#L9-L46)
-- [users.js:23-167](file://backend/routes/users.js#L23-L167)
-- [app.js:12-30](file://backend/app.js#L12-L30)
+- [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
+- [rfid.js:1-117](file://backend/routes/rfid.js#L1-L117)
+- [helm.js:1-186](file://backend/routes/helm.js#L1-L186)
+- [master.js:1-113](file://backend/routes/master.js#L1-L113)
 
 ## Architecture Overview
-The runtime flow uses JWT tokens for stateless authentication. The frontend stores tokens in localStorage and includes them in subsequent requests.
+The runtime flow uses JWT tokens for stateless authentication with SSE for real-time data streaming. The frontend stores tokens in localStorage and includes them in subsequent requests, while SSE connections provide live updates without polling.
 
 ```mermaid
 sequenceDiagram
@@ -107,6 +140,7 @@ participant Browser as "Browser"
 participant Frontend as "React App"
 participant Backend as "Express Server"
 participant Database as "MariaDB"
+participant MQTT as "MQTT Broker"
 Note over Browser,Database : Registration Flow
 Browser->>Frontend : Submit registration form
 Frontend->>Backend : POST /api/users
@@ -123,13 +157,21 @@ Backend->>Backend : Generate JWT token
 Backend-->>Frontend : 200 OK {token, user}
 Frontend->>Frontend : Store token in localStorage
 Frontend-->>Browser : Redirect to dashboard
+Note over Browser,Backend : SSE Connection
+Frontend->>Backend : GET /api/rfid/events?token=...
+Backend->>Backend : Add to SSE clients
+Backend-->>Frontend : text/event-stream
+Note over Browser,MQTT : RFID Scanning
+MQTT->>Backend : ESP32 telemetry data
+Backend->>Backend : Update RFID store
+Backend-->>Frontend : Push snapshot via SSE
 ```
 
 **Diagram sources**
-- [RegisterPage.jsx:31-53](file://frontend/src/pages/RegisterPage.jsx#L31-L53)
 - [LoginPage.jsx:23-42](file://frontend/src/pages/LoginPage.jsx#L23-L42)
 - [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
-- [users.js:94-111](file://backend/routes/users.js#L94-L111)
+- [rfid.js:21-47](file://backend/routes/rfid.js#L21-L47)
+- [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
 
 ## Authentication Endpoints
 
@@ -186,7 +228,6 @@ Error handling:
 
 **Section sources**
 - [auth.js:21-46](file://backend/routes/auth.js#L21-L46)
-- [auth.js:9-19](file://backend/routes/auth.js#L9-L19)
 
 ## User Management Endpoints
 
@@ -307,7 +348,6 @@ Expected response:
 
 **Section sources**
 - [users.js:94-111](file://backend/routes/users.js#L94-L111)
-- [users.js:23-63](file://backend/routes/users.js#L23-L63)
 
 ### PUT /api/users/:id
 Purpose: Update an existing user with partial or complete data.
@@ -375,6 +415,739 @@ Purpose: Delete a user account permanently.
 **Section sources**
 - [users.js:148-167](file://backend/routes/users.js#L148-L167)
 
+## RFID Operations Endpoints
+
+All RFID endpoints require JWT authentication via Authorization header or query parameter for SSE connections.
+
+### GET /api/rfid/data
+Purpose: Retrieve current RFID scanner snapshot including last read tag, RSSI, PC count, and statistics.
+
+- Method: GET
+- URL pattern: /api/rfid/data
+- Authentication: Required (Bearer token)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - rfid: string — last scanned EPC tag
+    - rssi: number — signal strength
+    - pc: number — packet count
+    - scanMode: string — current scanning mode (single/multi/idle)
+    - recordMode: string — recording mode (registrasi/finish_good/muat)
+    - singlePending: boolean — pending single tag operation
+    - commandSeq: number — command sequence number
+    - lastScan: object — timestamp information
+    - stats: object — scan statistics
+  - Error responses:
+    - 401 Unauthorized: Missing or invalid JWT token
+- Example curl:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:3000/api/rfid/data
+  ```
+
+Expected response:
+```json
+{
+  "rfid": "E200ABC123",
+  "rssi": -45,
+  "pc": 1234,
+  "scanMode": "multi",
+  "recordMode": "registrasi",
+  "singlePending": false,
+  "commandSeq": 42,
+  "lastScan": {
+    "time": "2024-01-15T10:30:00Z",
+    "tag": "E200ABC123"
+  },
+  "stats": {
+    "totalScans": 156,
+    "uniqueTags": 89
+  }
+}
+```
+
+**Section sources**
+- [rfid.js:49-52](file://backend/routes/rfid.js#L49-L52)
+
+### POST /api/rfid/control
+Purpose: Send control commands to RFID scanner device (mode switching, single tag operations).
+
+- Method: POST
+- URL pattern: /api/rfid/control
+- Authentication: Required (Bearer token)
+- Request body:
+  - mode: string — scanner mode (single/multi/idle)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - success: boolean — operation result
+    - mode: string — current scanner mode
+    - single: boolean — single tag pending status
+    - seq: number — command sequence number
+    - message: string — operation message
+  - Error responses:
+    - 400 Bad Request: Invalid mode parameter
+    - 409 Conflict: Mode conflict (e.g., single when in multi mode)
+    - 401 Unauthorized: Missing or invalid JWT token
+- Example curl:
+  ```bash
+  curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"mode": "single"}' http://localhost:3000/api/rfid/control
+  ```
+
+Expected response:
+```json
+{
+  "success": true,
+  "mode": "single",
+  "single": true,
+  "seq": 43,
+  "message": "Mode switched to single successfully"
+}
+```
+
+**Section sources**
+- [rfid.js:72-95](file://backend/routes/rfid.js#L72-L95)
+
+### POST /api/rfid/mode
+Purpose: Set the recording mode for RFID operations (registration, finish good, loading).
+
+- Method: POST
+- URL pattern: /api/rfid/mode
+- Authentication: Required (Bearer token)
+- Request body:
+  - mode: string — recording mode (registrasi/finish_good/muat)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object
+      - mode: string — set recording mode
+  - Error responses:
+    - 400 Bad Request: Invalid recording mode
+    - 401 Unauthorized: Missing or invalid JWT token
+- Example curl:
+  ```bash
+  curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"mode": "registrasi"}' http://localhost:3000/api/rfid/mode
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {
+    "mode": "registrasi"
+  }
+}
+```
+
+**Section sources**
+- [rfid.js:97-108](file://backend/routes/rfid.js#L97-L108)
+
+### POST /api/rfid/reset
+Purpose: Reset RFID scanner statistics and counters.
+
+- Method: POST
+- URL pattern: /api/rfid/reset
+- Authentication: Required (Bearer token)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - success: boolean — operation result
+    - message: string — confirmation message
+  - Error responses:
+    - 401 Unauthorized: Missing or invalid JWT token
+- Example curl:
+  ```bash
+  curl -X POST -H "Authorization: Bearer YOUR_TOKEN" http://localhost:3000/api/rfid/reset
+  ```
+
+Expected response:
+```json
+{
+  "success": true,
+  "message": "Statistik pembacaan dibersihkan"
+}
+```
+
+**Section sources**
+- [rfid.js:110-114](file://backend/routes/rfid.js#L110-L114)
+
+## Helmet Registration Endpoints
+
+All helmet endpoints require JWT authentication via Authorization header.
+
+### GET /api/helm
+Purpose: Retrieve helmet registrations with filtering and search capabilities.
+
+- Method: GET
+- URL pattern: /api/helm
+- Authentication: Required (Bearer token)
+- Query parameters:
+  - status: string — filter by status (terdaftar/finish_good/keluar)
+  - q: string — search by EPC (partial match, case-insensitive)
+  - limit: number — results limit (1-1000, default 200)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: array — helmet records with full details
+  - Error responses:
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_TOKEN" \
+    "http://localhost:3000/api/helm?status=terdaftar&q=E200&limit=50"
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": [
+    {
+      "id": 1,
+      "epc": "E200ABC123",
+      "warna_id": 1,
+      "varian_id": 1,
+      "status": "terdaftar",
+      "registeredBy": 1,
+      "createdAt": "2024-01-15T10:30:00Z",
+      "warna": {"id": 1, "nama": "Merah"},
+      "varian": {"id": 1, "nama": "Type A"}
+    }
+  ]
+}
+```
+
+**Section sources**
+- [helm.js:54-75](file://backend/routes/helm.js#L54-L75)
+
+### GET /api/helm/summary
+Purpose: Get production summary statistics filtered by date range.
+
+- Method: GET
+- URL pattern: /api/helm/summary
+- Authentication: Required (Bearer token)
+- Query parameters:
+  - sejak: string — start date (ISO format, defaults to today)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object
+      - total: number — total helmets
+      - terdaftar: number — registered count
+      - finish_good: number — finished good count
+      - keluar: number — exited count
+      - finishGoodHariIni: number — finished good today
+      - keluarHariIni: number — exited today
+  - Error responses:
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_TOKEN" \
+    "http://localhost:3000/api/helm/summary?sejak=2024-01-15T00:00:00Z"
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {
+    "total": 156,
+    "terdaftar": 89,
+    "finish_good": 45,
+    "keluar": 22,
+    "finishGoodHariIni": 12,
+    "keluarHariIni": 8
+  }
+}
+```
+
+**Section sources**
+- [helm.js:77-105](file://backend/routes/helm.js#L77-L105)
+
+### POST /api/helm
+Purpose: Register a new helmet with EPC and master data references.
+
+- Method: POST
+- URL pattern: /api/helm
+- Authentication: Required (Bearer token)
+- Request body:
+  - epc: string — EPC tag identifier (required, max 64 chars, uppercase)
+  - warna_id: number — color reference (required)
+  - varian_id: number — variant reference (required)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (201):
+    - status: string — "ok"
+    - data: object — created helmet record
+  - Error responses:
+    - 400 Bad Request: Missing or invalid EPC, warna_id, or varian_id
+    - 409 Conflict: EPC already registered
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"epc": "E200ABC123", "warna_id": 1, "varian_id": 1}' \
+    http://localhost:3000/api/helm
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {
+    "id": 1,
+    "epc": "E200ABC123",
+    "warna_id": 1,
+    "varian_id": 1,
+    "status": "terdaftar",
+    "registeredBy": 1,
+    "createdAt": "2024-01-15T10:30:00Z"
+  }
+}
+```
+
+**Section sources**
+- [helm.js:107-129](file://backend/routes/helm.js#L107-L129)
+
+### PATCH /api/helm/:id
+Purpose: Update helmet registration details (color and variant only).
+
+- Method: PATCH
+- URL pattern: /api/helm/:id
+- Authentication: Required (Bearer token)
+- Path parameters:
+  - id: number — helmet ID (required, positive integer)
+- Request body:
+  - warna_id: number — new color reference (required)
+  - varian_id: number — new variant reference (required)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object — updated helmet record
+  - Error responses:
+    - 400 Bad Request: Invalid ID or missing required fields
+    - 404 Not Found: Helmet not found
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X PATCH -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"warna_id": 2, "varian_id": 3}' \
+    http://localhost:3000/api/helm/1
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {
+    "id": 1,
+    "epc": "E200ABC123",
+    "warna_id": 2,
+    "varian_id": 3,
+    "status": "terdaftar",
+    "registeredBy": 1,
+    "updatedAt": "2024-01-15T11:00:00Z"
+  }
+}
+```
+
+**Section sources**
+- [helm.js:131-157](file://backend/routes/helm.js#L131-L157)
+
+### DELETE /api/helm/:id
+Purpose: Delete helmet registration (only if status is 'terdaftar').
+
+- Method: DELETE
+- URL pattern: /api/helm/:id
+- Authentication: Required (Bearer token)
+- Path parameters:
+  - id: number — helmet ID (required, positive integer)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object
+      - id: number — deleted helmet ID
+  - Error responses:
+    - 400 Bad Request: Invalid ID format
+    - 404 Not Found: Helmet not found
+    - 409 Conflict: Helmet not in 'terdaftar' status
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X DELETE -H "Authorization: Bearer YOUR_TOKEN" \
+    http://localhost:3000/api/helm/1
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {
+    "id": 1
+  }
+}
+```
+
+**Section sources**
+- [helm.js:159-183](file://backend/routes/helm.js#L159-L183)
+
+## Master Data Management Endports
+
+All master data endpoints use a generic CRUD router and require JWT authentication.
+
+### GET /api/warna
+Purpose: Retrieve all color entries from master data.
+
+- Method: GET
+- URL pattern: /api/warna
+- Authentication: Required (Bearer token)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: array — color records sorted by name
+  - Error responses:
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:3000/api/warna
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": [
+    {"id": 1, "nama": "Merah"},
+    {"id": 2, "nama": "Biru"},
+    {"id": 3, "nama": "Hijau"}
+  ]
+}
+```
+
+**Section sources**
+- [master.js:32-40](file://backend/routes/master.js#L32-L40)
+
+### POST /api/warna
+Purpose: Create a new color entry in master data.
+
+- Method: POST
+- URL pattern: /api/warna
+- Authentication: Required (Bearer token)
+- Request body:
+  - nama: string — color name (required, max 50 chars)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (201):
+    - status: string — "ok"
+    - data: object — created color record
+  - Error responses:
+    - 400 Bad Request: Missing or invalid name
+    - 409 Conflict: Color already exists
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"nama": "Kuning"}' http://localhost:3000/api/warna
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {"id": 4, "nama": "Kuning"}
+}
+```
+
+**Section sources**
+- [master.js:42-56](file://backend/routes/master.js#L42-L56)
+
+### PUT /api/warna/:id
+Purpose: Update an existing color entry in master data.
+
+- Method: PUT
+- URL pattern: /api/warna/:id
+- Authentication: Required (Bearer token)
+- Path parameters:
+  - id: number — color ID (required, positive integer)
+- Request body:
+  - nama: string — new color name (required, max 50 chars)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object — updated color record
+  - Error responses:
+    - 400 Bad Request: Invalid ID or missing name
+    - 404 Not Found: Color not found
+    - 409 Conflict: Name already exists
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X PUT -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"nama": "Merah Muda"}' http://localhost:3000/api/warna/1
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {"id": 1, "nama": "Merah Muda"}
+}
+```
+
+**Section sources**
+- [master.js:58-83](file://backend/routes/master.js#L58-L83)
+
+### DELETE /api/warna/:id
+Purpose: Delete a color entry from master data.
+
+- Method: DELETE
+- URL pattern: /api/warna/:id
+- Authentication: Required (Bearer token)
+- Path parameters:
+  - id: number — color ID (required, positive integer)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object
+      - id: number — deleted color ID
+  - Error responses:
+    - 400 Bad Request: Invalid ID format
+    - 404 Not Found: Color not found
+    - 409 Conflict: Color still used by helmet data
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X DELETE -H "Authorization: Bearer YOUR_TOKEN" \
+    http://localhost:3000/api/warna/1
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {"id": 1}
+}
+```
+
+**Section sources**
+- [master.js:85-109](file://backend/routes/master.js#L85-L109)
+
+### GET /api/varian
+Purpose: Retrieve all variant entries from master data.
+
+- Method: GET
+- URL pattern: /api/varian
+- Authentication: Required (Bearer token)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: array — variant records sorted by name
+  - Error responses:
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:3000/api/varian
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": [
+    {"id": 1, "nama": "Type A"},
+    {"id": 2, "nama": "Type B"},
+    {"id": 3, "nama": "Type C"}
+  ]
+}
+```
+
+**Section sources**
+- [master.js:32-40](file://backend/routes/master.js#L32-L40)
+
+### POST /api/varian
+Purpose: Create a new variant entry in master data.
+
+- Method: POST
+- URL pattern: /api/varian
+- Authentication: Required (Bearer token)
+- Request body:
+  - nama: string — variant name (required, max 100 chars)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (201):
+    - status: string — "ok"
+    - data: object — created variant record
+  - Error responses:
+    - 400 Bad Request: Missing or invalid name
+    - 409 Conflict: Variant already exists
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"nama": "Type D"}' http://localhost:3000/api/varian
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {"id": 4, "nama": "Type D"}
+}
+```
+
+**Section sources**
+- [master.js:42-56](file://backend/routes/master.js#L42-L56)
+
+### PUT /api/varian/:id
+Purpose: Update an existing variant entry in master data.
+
+- Method: PUT
+- URL pattern: /api/varian/:id
+- Authentication: Required (Bearer token)
+- Path parameters:
+  - id: number — variant ID (required, positive integer)
+- Request body:
+  - nama: string — new variant name (required, max 100 chars)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object — updated variant record
+  - Error responses:
+    - 400 Bad Request: Invalid ID or missing name
+    - 404 Not Found: Variant not found
+    - 409 Conflict: Name already exists
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X PUT -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"nama": "Type E"}' http://localhost:3000/api/varian/1
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {"id": 1, "nama": "Type E"}
+}
+```
+
+**Section sources**
+- [master.js:58-83](file://backend/routes/master.js#L58-L83)
+
+### DELETE /api/varian/:id
+Purpose: Delete a variant entry from master data.
+
+- Method: DELETE
+- URL pattern: /api/varian/:id
+- Authentication: Required (Bearer token)
+- Path parameters:
+  - id: number — variant ID (required, positive integer)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: object
+      - id: number — deleted variant ID
+  - Error responses:
+    - 400 Bad Request: Invalid ID format
+    - 404 Not Found: Variant not found
+    - 409 Conflict: Variant still used by helmet data
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -X DELETE -H "Authorization: Bearer YOUR_TOKEN" \
+    http://localhost:3000/api/varian/1
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": {"id": 1}
+}
+```
+
+**Section sources**
+- [master.js:85-109](file://backend/routes/master.js#L85-L109)
+
+## Audit Log Access Endpoints
+
+### GET /api/scan-log
+Purpose: Retrieve scan history logs with filtering and pagination.
+
+- Method: GET
+- URL pattern: /api/scan-log
+- Authentication: Required (Bearer token)
+- Query parameters:
+  - mode: string — filter by scan mode (registrasi/finish_good/muat)
+  - hasil: string — filter by result (berhasil/gagal)
+  - limit: number — results limit (1-500, default 50)
+- Response schema:
+  - Content-Type: application/json
+  - Success response (200):
+    - status: string — "ok"
+    - data: array — scan log records ordered by ID descending
+  - Error responses:
+    - 401 Unauthorized: Missing or invalid JWT token
+    - 503 Service Unavailable: Database errors
+- Example curl:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_TOKEN" \
+    "http://localhost:3000/api/scan-log?mode=registrasi&hasil=berhasil&limit=100"
+  ```
+
+Expected response:
+```json
+{
+  "status": "ok",
+  "data": [
+    {
+      "id": 156,
+      "epc": "E200ABC123",
+      "mode": "registrasi",
+      "hasil": "berhasil",
+      "timestamp": "2024-01-15T10:30:00Z",
+      "userId": 1
+    }
+  ]
+}
+```
+
+**Section sources**
+- [scanLog.js:10-29](file://backend/routes/scanLog.js#L10-L29)
+
 ## Health Check Endpoints
 
 ### GET /api/health
@@ -403,7 +1176,7 @@ Expected response:
 ```
 
 **Section sources**
-- [app.js:12-14](file://backend/app.js#L12-L14)
+- [app.js:18-20](file://backend/app.js#L18-L20)
 
 ### GET /api/health/database
 Purpose: Comprehensive health check including database connectivity verification.
@@ -437,12 +1210,97 @@ Expected success response:
 ```
 
 **Section sources**
-- [app.js:16-23](file://backend/app.js#L16-L23)
+- [app.js:22-29](file://backend/app.js#L22-L29)
+
+### GET /api/hello
+Purpose: Simple connectivity test endpoint returning a greeting message.
+
+- Method: GET
+- URL pattern: /api/hello
+- Authentication: None
+- Response schema:
+  - Content-Type: application/json
+  - Body:
+    - message: string — greeting message
+- Status codes:
+  - 200 OK: Endpoint accessible
+- Example curl:
+  ```bash
+  curl http://localhost:3000/api/hello
+  ```
+
+Expected response:
+```json
+{
+  "message": "Halo dari Express!"
+}
+```
+
+**Section sources**
+- [app.js:31-33](file://backend/app.js#L31-L33)
+
+## Real-Time Streaming with SSE
+
+### GET /api/rfid/events
+Purpose: Establish Server-Sent Events connection for real-time RFID data streaming.
+
+- Method: GET
+- URL pattern: /api/rfid/events
+- Authentication: Required (token via query parameter due to EventSource limitations)
+- Query parameters:
+  - token: string — JWT token (required, passed via query parameter)
+- Response headers:
+  - Content-Type: text/event-stream
+  - Cache-Control: no-store
+  - Connection: keep-alive
+  - X-Accel-Buffering: no
+- Response format:
+  - Initial frame: Current snapshot data
+  - Subsequent frames: Real-time updates on RFID state changes
+  - Ping frames: Keep-alive messages every 20 seconds
+  - Retry directive: Automatic reconnection after 2 seconds
+- Event types:
+  - data: JSON payload containing RFID snapshot
+  - ping: Keep-alive marker
+- Error handling:
+  - Client disconnection automatically removes from SSE clients
+  - Malformed frames are ignored to maintain stream stability
+  - Connection cleanup on client close event
+
+Example EventSource connection:
+```javascript
+const source = new EventSource('/api/rfid/events?token=' + getToken())
+
+source.onmessage = (event) => {
+  const snapshot = JSON.parse(event.data)
+  // Update UI with new RFID data
+  updateDashboard(snapshot)
+}
+
+source.onerror = () => {
+  console.error('SSE connection error')
+}
+```
+
+Expected event stream:
+```
+retry: 2000
+
+data: {"rfid":"E200ABC123","rssi":-45,"pc":1234,"scanMode":"multi","recordMode":"registrasi","singlePending":false,"commandSeq":42,"lastScan":{"time":"2024-01-15T10:30:00Z","tag":"E200ABC123"},"stats":{"totalScans":156,"uniqueTags":89}}
+
+: ping
+
+data: {"rfid":"E200DEF456","rssi":-42,"pc":1235,"scanMode":"multi","recordMode":"registrasi","singlePending":false,"commandSeq":43,"lastScan":{"time":"2024-01-15T10:30:05Z","tag":"E200DEF456"},"stats":{"totalScans":157,"uniqueTags":90}}
+```
+
+**Section sources**
+- [rfid.js:54-70](file://backend/routes/rfid.js#L54-L70)
+- [rfid.js:39-47](file://backend/routes/rfid.js#L39-L47)
 
 ## Client-Side Integration
 
 ### Authentication Flow
-The React frontend implements a complete authentication flow with JWT token management.
+The React frontend implements a complete authentication flow with JWT token management and SSE support.
 
 ```mermaid
 flowchart TD
@@ -455,10 +1313,13 @@ APICall --> ResponseOK{"Response OK?"}
 ResponseOK --> |Yes| SaveToken["Save token to localStorage"]
 ResponseOK --> |No| ShowError["Display error message"]
 SaveToken --> NavigateDashboard
+NavigateDashboard --> ConnectSSE["Connect to /api/rfid/events?token=..."]
+ConnectSSE --> HandleEvents["Handle real-time events"]
 ```
 
 **Diagram sources**
 - [LoginPage.jsx:14-42](file://frontend/src/pages/LoginPage.jsx#L14-L42)
+- [DashboardPage.jsx:1-204](file://frontend/src/pages/DashboardPage.jsx#L1-L204)
 
 ### Registration Flow
 User registration with form validation and API integration.
@@ -480,18 +1341,22 @@ ShowSuccess --> RedirectLogin["Redirect to Login"]
 - [RegisterPage.jsx:19-53](file://frontend/src/pages/RegisterPage.jsx#L19-L53)
 
 ### Session Management
-The frontend uses localStorage to persist authentication tokens and user data.
+The frontend uses localStorage to persist authentication tokens and user data with automatic SSE connection handling.
 
 Key features:
 - Token storage and retrieval from localStorage
 - Automatic navigation based on authentication state
 - Form validation before API calls
 - Error handling and user feedback
+- EventSource connection management with automatic reconnection
+- SSE token passing via query parameter
 
 **Section sources**
 - [LoginPage.jsx:1-110](file://frontend/src/pages/LoginPage.jsx#L1-L110)
 - [RegisterPage.jsx:1-175](file://frontend/src/pages/RegisterPage.jsx#L1-L175)
 - [session.js:1-20](file://frontend/src/lib/session.js#L1-L20)
+- [api.js:1-37](file://frontend/src/lib/api.js#L1-L37)
+- [rfid.js:1-38](file://frontend/src/lib/rfid.js#L1-L38)
 
 ## Security Considerations
 
@@ -504,21 +1369,32 @@ Key features:
 - Tokens include user ID, email, and name
 - Configurable expiration time via environment variables
 - Secret key validation prevents unauthorized token generation
+- SSE connections support token passing via query parameter for EventSource compatibility
 
 ### Input Validation
 - Email validation with lowercase normalization
 - Name field validation with length constraints
 - Password strength requirements enforced
+- EPC validation with uppercase conversion and length limits
+- Master data validation with configurable maximum lengths
 
 ### Database Security
 - Sequelize ORM used for parameterized queries
-- Unique constraints on email addresses
+- Unique constraints on email addresses and master data names
 - Proper error handling for database operations
+- Foreign key constraint protection for master data deletion
+
+### Authentication Middleware
+- All operational endpoints protected by requireAuth middleware
+- Token extraction from Authorization header or query parameter
+- Graceful handling of missing or invalid tokens
+- User context injection into request objects
 
 **Section sources**
+- [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
 - [auth.js:9-19](file://backend/routes/auth.js#L9-L19)
 - [users.js:23-63](file://backend/routes/users.js#L23-L63)
-- [user.js:6-35](file://backend/models/user.js#L6-L35)
+- [master.js:11-23](file://backend/routes/master.js#L11-L23)
 
 ## Error Handling Patterns
 
@@ -536,19 +1412,32 @@ All API endpoints follow a consistent error response format:
 - 201 Created: Resource successfully created
 - 204 No Content: Successful deletion
 - 400 Bad Request: Invalid input or missing required fields
-- 401 Unauthorized: Invalid credentials
+- 401 Unauthorized: Invalid credentials or missing authentication
 - 404 Not Found: Resource not found
-- 409 Conflict: Duplicate resource (e.g., email already exists)
+- 409 Conflict: Duplicate resource or business rule violation
 - 503 Service Unavailable: Database or internal server errors
 
 ### Custom Error Types
-- SequelizeUniqueConstraintError: Returns 409 for duplicate emails
+- SequelizeUniqueConstraintError: Returns 409 for duplicate emails or master data
+- SequelizeForeignKeyConstraintError: Returns 409 for referenced data deletion attempts
 - SequelizeValidationError: Returns 400 with validation messages
 - Generic errors: Return 503 with error details
 
+### RFID-Specific Errors
+- Invalid mode parameters: 400 Bad Request
+- Mode conflicts: 409 Conflict
+- Authentication failures: 401 Unauthorized
+
+### Helmet-Specific Errors
+- EPC validation errors: 400 Bad Request
+- Master data reference errors: 400 Bad Request
+- Status-based deletion restrictions: 409 Conflict
+
 **Section sources**
-- [errors.js:1-16](file://backend/lib/errors.js#L1-L16)
+- [errors.js:1-20](file://backend/lib/errors.js#L1-L20)
 - [users.js:94-167](file://backend/routes/users.js#L94-L167)
+- [rfid.js:72-114](file://backend/routes/rfid.js#L72-L114)
+- [helm.js:107-183](file://backend/routes/helm.js#L107-L183)
 
 ## Troubleshooting Guide
 
@@ -563,36 +1452,71 @@ All API endpoints follow a consistent error response format:
   - **Solution**: Ensure JWT_SECRET environment variable is set
   - **Debug**: Verify token expiration and signature validation
 
+- **Issue**: SSE connection rejected
+  - **Solution**: Ensure token is passed via query parameter for EventSource
+  - **Debug**: Check network tab for 401 responses
+
 #### Database Connection Issues
 - **Issue**: Database health check fails
   - **Solution**: Check database credentials and service availability
   - **Debug**: Review database configuration and connection pool settings
+
+#### RFID Operations Failures
+- **Issue**: Control commands not applied
+  - **Solution**: Verify MQTT bridge is running and ESP32 is connected
+  - **Debug**: Check MQTT broker logs and device connectivity
+
+- **Issue**: SSE stream disconnects frequently
+  - **Solution**: Check network stability and proxy configurations
+  - **Debug**: Monitor browser network tab for connection drops
+
+#### Helmet Registration Errors
+- **Issue**: EPC already registered error
+  - **Solution**: Use different EPC or check existing registrations
+  - **Debug**: Query existing helmets by EPC pattern
+
+- **Issue**: Master data reference errors
+  - **Solution**: Verify warna_id and varian_id exist in master tables
+  - **Debug**: Check master data endpoints for available options
 
 #### API Request Failures
 - **Issue**: CORS errors in development
   - **Solution**: Configure Vite dev server proxy for /api routes
   - **Debug**: Check network tab for request/response details
 
-#### User Management Errors
-- **Issue**: Email already exists error
-  - **Solution**: Use different email address for registration
-  - **Debug**: Check database unique constraints
+- **Issue**: Authentication header not sent
+  - **Solution**: Ensure Authorization header includes Bearer token
+  - **Debug**: Inspect request headers in browser developer tools
 
 ### Development Setup
 - Ensure both frontend and backend services are running
 - Verify environment variables are properly configured
 - Check database connectivity and migrations
+- Confirm MQTT broker is running for RFID operations
+- Test SSE connections in browser developer tools
 
 **Section sources**
 - [database.js:28-45](file://backend/config/database.js#L28-L45)
 - [app.js:32-36](file://backend/app.js#L32-L36)
+- [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
 
 ## Conclusion
-The API system provides a robust foundation for user authentication and management with comprehensive security measures, proper error handling, and production-ready health monitoring. The JWT-based authentication ensures secure stateless sessions, while the user management endpoints offer complete CRUD operations with input validation and data sanitization.
+The API system provides a comprehensive foundation for RFID operations, helmet registration workflows, master data management, and audit log access with robust security measures, proper error handling, and production-ready health monitoring. The JWT-based authentication ensures secure stateless sessions, while the real-time SSE streaming enables live dashboard updates without polling overhead.
+
+Key features implemented:
+- **Complete RFID Operations**: Scanner control, mode switching, statistics reset, and real-time monitoring
+- **Helmet Registration Workflow**: Full CRUD operations with EPC tracking and master data integration
+- **Master Data Management**: Generic CRUD router for colors and variants with validation and referential integrity
+- **Audit Logging**: Scan history tracking with filtering and pagination capabilities
+- **Real-Time Streaming**: Server-Sent Events for live dashboard updates with automatic reconnection
+- **Production Security**: JWT authentication, input validation, and comprehensive error handling
 
 For production deployment, consider implementing:
-- Rate limiting for authentication endpoints
-- HTTPS enforcement
+- Rate limiting for authentication and critical endpoints
+- HTTPS enforcement across all endpoints
 - Additional middleware for request logging and monitoring
 - API versioning strategy for backward compatibility
 - Comprehensive testing coverage for all endpoints
+- Load balancing considerations for SSE connections
+- Redis or similar for distributed SSE client management
+- Circuit breakers for external dependencies like MQTT broker
