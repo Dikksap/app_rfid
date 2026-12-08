@@ -1,8 +1,10 @@
-import { Loader2, PackageCheck, ScanLine, Square, Truck } from 'lucide-react'
+import { useState } from 'react'
+import { CircleAlert, Loader2, PackageCheck, ScanLine, Square, Truck, Zap } from 'lucide-react'
 import HelmRegisterForm from '../components/HelmRegisterForm.jsx'
 import ScanResultCard from '../components/ScanResultCard.jsx'
 import ScanSessionTable from '../components/ScanSessionTable.jsx'
 import { useRfid } from '../components/rfidContext.js'
+import { readSession } from '../lib/session.js'
 
 // Satu halaman per mode pencatatan: registrasi memakai single scan,
 // finish good dan muat memakai multi scan.
@@ -11,7 +13,8 @@ const MODE_PAGES = {
     label: 'Registrasi',
     icon: ScanLine,
     hint: 'Satu klik memindai satu tag baru. Form warna dan varian terbuka setelah EPC terbaca.',
-    scanLabel: 'Pindai tag',
+    // Label dan ikon disamakan dengan tombol "Single scan" di halaman Daftar device.
+    scanLabel: 'Single scan',
     idleStatus: 'Tekan tombol untuk memindai satu tag.',
     activeStatus: 'Menunggu tag dari gerbang UHF…',
   },
@@ -37,11 +40,22 @@ const MODE_PAGES = {
 
 function ScanPage({ mode }) {
   const { snapshot, busy, scan } = useRfid()
+  const [session] = useState(readSession)
   const page = MODE_PAGES[mode]
   const multi = mode !== 'registrasi'
+  // Sesi dianggap aktif hanya milik operator ini; sesi operator lain tetap
+  // memakai tombol mulai agar satu klik bisa mengambil alih gerbang.
   const active =
-    snapshot.recordMode === mode && (multi ? snapshot.scanMode === 'multi' : snapshot.singlePending)
+    snapshot.sessionActive &&
+    snapshot.recordMode === mode &&
+    (multi ? snapshot.scanMode === 'multi' : snapshot.singlePending)
+  // Gerbang hanya satu: beri tahu operator bila sesi dipegang browser lain.
+  const ownedByOther =
+    snapshot.sessionOwner !== null &&
+    snapshot.sessionOwner.id !== session?.user?.id &&
+    (snapshot.scanMode !== 'idle' || snapshot.singlePending)
   const Icon = page.icon
+  const ScanIcon = multi ? (active ? Square : ScanLine) : Zap
 
   function handleScan() {
     if (multi && active) {
@@ -51,6 +65,24 @@ function ScanPage({ mode }) {
 
     scan(mode, multi ? 'multi' : 'single')
   }
+
+  // Mode single memakai tombol yang sama dengan "Single scan" di Daftar device;
+  // mode multi tetap memakai tombol besar karena dipakai berulang.
+  const scanButton = (
+    <button
+      type="button"
+      className={multi ? `scan-button${active ? ' scan-button--active' : ''}` : 'button button--primary'}
+      onClick={handleScan}
+      disabled={busy}
+    >
+      {busy ? (
+        <Loader2 className="icon spinner" aria-hidden="true" />
+      ) : (
+        <ScanIcon className="icon" aria-hidden="true" />
+      )}
+      {multi && active ? page.stopLabel : page.scanLabel}
+    </button>
+  )
 
   return (
     <>
@@ -65,25 +97,21 @@ function ScanPage({ mode }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          className={`scan-button${active ? ' scan-button--active' : ''}`}
-          onClick={handleScan}
-          disabled={busy}
-        >
-          {busy ? (
-            <Loader2 className="icon spinner" aria-hidden="true" />
-          ) : multi && active ? (
-            <Square className="icon" aria-hidden="true" />
-          ) : (
-            <ScanLine className="icon" aria-hidden="true" />
-          )}
-          {multi && active ? page.stopLabel : page.scanLabel}
-        </button>
+        {multi ? scanButton : <div className="button-row">{scanButton}</div>}
 
         <p className="scan-hero__status" aria-live="polite">
           {active ? page.activeStatus : page.idleStatus}
         </p>
+
+        {ownedByOther ? (
+          <p className="alert alert--warning">
+            <CircleAlert className="icon icon--sm" aria-hidden="true" />
+            <span>
+              Gerbang sedang dipakai {snapshot.sessionOwner.nama || 'operator lain'}. Tekan tombol
+              pindai untuk mengambil alih sesi.
+            </span>
+          </p>
+        ) : null}
       </section>
 
       <div className="scan-grid">

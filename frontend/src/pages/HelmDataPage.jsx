@@ -13,7 +13,8 @@ const TABS = [
 function HelmDataPage() {
   const { snapshot } = useRfid()
   const [tab, setTab] = useState('data')
-  const refreshKey = snapshot.lastScan?.time ?? ''
+  // revision naik setiap ada scan_log/helm baru, termasuk dari browser lain.
+  const refreshKey = snapshot.revision
 
   return (
     <>

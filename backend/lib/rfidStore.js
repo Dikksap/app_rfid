@@ -4,8 +4,23 @@
 const OFFLINE_TIMEOUT = Number(process.env.RFID_OFFLINE_TIMEOUT_MS) || 15000
 const MAX_ACTIVITIES = 20
 const MAX_SESSION_SCANS = 50
-const SERVER_DEDUPE_MS = 10000
 const MAX_TRACKED_TAGS = 300
+
+// Jendela dedupe per EPC. Multi scan memakai jendela panjang karena gerbang
+// membaca tag yang sama terus-menerus; single scan memakai jendela pendek
+// supaya operator bisa memindai tag yang sama berulang kali.
+const DEDUPE_MS_MULTI = readPositive(process.env.RFID_DEDUPE_MS, 10000)
+const DEDUPE_MS_SINGLE = readPositive(process.env.RFID_DEDUPE_MS_SINGLE, 1000)
+
+// Identitas proses: snapshot membawa startedAt supaya klien tahu nomor urut
+// (seq) dimulai ulang setelah backend restart.
+const STARTED_AT = new Date().toISOString()
+
+function readPositive(raw, fallback) {
+  const value = Number(raw)
+
+  return Number.isFinite(value) && value >= 0 ? value : fallback
+}
 
 // Broker berjalan sebagai service terpisah, jadi IP perangkat tidak bisa
 // dibaca dari koneksi TCP. Port diambil dari MQTT_URL untuk ditampilkan.
@@ -44,10 +59,19 @@ let brokerConnected = false
 export const RECORD_MODES = ['registrasi', 'finish_good', 'muat']
 export const SCAN_ACTIONS = ['single', 'multi', 'idle']
 
-let recordMode = null
-let pendingEpc = null
-let lastScan = null
-let sessionScans = []
+// Mode pencatatan dan hasil pemindaian disimpan per operator (klaim `sub`
+// JWT) agar dua browser tidak saling menghapus riwayat sesi. Perangkat tetap
+// satu: mode yang dipakai membaca adalah milik pemilik sesi aktif.
+let sessionOwner = null
+const sessions = new Map()
+
+// revision naik setiap ada data database yang berubah (scan_log, helm) dan
+// dipakai frontend sebagai kunci muat ulang halaman data helm.
+let revision = 0
+
+// seq naik setiap snapshot dibangun. Klien membuang snapshot dengan seq lebih
+// kecil supaya respons HTTP yang lambat tidak menimpa frame SSE yang baru.
+let snapshotSeq = 0
 
 const listeners = new Set()
 
@@ -59,21 +83,25 @@ export function subscribe(listener) {
   }
 }
 
+// Snapshot dibangun oleh penerima karena isinya berbeda per operator;
+// store hanya memberi tahu bahwa state berubah.
 function broadcast() {
-  if (listeners.size === 0) {
-    return
-  }
-
-  const snapshot = buildSnapshot()
-
   for (const listener of listeners) {
     try {
-      listener(snapshot)
+      listener()
     } catch (error) {
       console.error('[RFID] Listener SSE gagal:', error.message)
       listeners.delete(listener)
     }
   }
+}
+
+// Dipanggil setiap ada baris database yang berubah agar halaman berbasis
+// database (data helm, ringkasan, resume) ikut dimuat ulang.
+export function bumpRevision() {
+  revision++
+
+  broadcast()
 }
 
 export function setBrokerStatus(connected) {
@@ -85,15 +113,43 @@ export function getDeviceId() {
   return deviceId
 }
 
-export function getRecordMode() {
-  return recordMode
+function ownerKey(user) {
+  const id = Number(user?.id)
+
+  return Number.isSafeInteger(id) && id > 0 ? id : 0
 }
 
-export function setRecordMode(mode) {
-  recordMode = mode
-  pendingEpc = null
-  lastScan = null
-  sessionScans = []
+// State satu operator; dibuat saat ia memilih mode atau memulai sesi.
+function sessionState(key) {
+  let state = sessions.get(key)
+
+  if (!state) {
+    state = { recordMode: null, pendingEpc: null, lastScan: null, sessionScans: [] }
+    sessions.set(key, state)
+  }
+
+  return state
+}
+
+function currentSession() {
+  return sessionOwner === null ? null : sessions.get(sessionOwner.id) ?? null
+}
+
+// Perangkat memakai mode milik pemilik sesi aktif supaya dua operator tidak
+// saling menimpa saat gerbang dibaca bergantian.
+export function getRecordMode() {
+  return currentSession()?.recordMode ?? null
+}
+
+export function setRecordMode(user, mode) {
+  const key = ownerKey(user)
+  const state = sessionState(key)
+
+  sessionOwner = { id: key, nama: user?.nama ?? '' }
+  state.recordMode = mode
+  state.pendingEpc = null
+  state.lastScan = null
+  state.sessionScans = []
 
   // Jendela dedupe dikosongkan agar box yang sama bisa langsung
   // dipindai lagi di mode yang baru.
@@ -101,31 +157,59 @@ export function setRecordMode(mode) {
     tag.lastSeenMs = 0
   }
 
-  console.log('[MODE] Mode pencatatan =', mode ?? 'tidak aktif')
+  console.log('[MODE] Mode pencatatan =', mode ?? 'tidak aktif', 'user=' + key)
 
   broadcast()
 }
 
 export function setPendingEpc(epc) {
-  pendingEpc = epc
+  const state = currentSession()
+
+  if (state === null) {
+    return
+  }
+
+  state.pendingEpc = epc
   broadcast()
 }
 
+// Dipanggil setelah helm tersimpan: tag yang menunggu tidak lagi menunggu,
+// baik di sesi operator yang menyimpan maupun sesi lain dengan EPC sama.
 export function clearPendingEpc(epc) {
-  if (pendingEpc !== null && (epc === undefined || pendingEpc === epc)) {
-    pendingEpc = null
+  let changed = false
+
+  for (const state of sessions.values()) {
+    if (state.pendingEpc !== null && (epc === undefined || state.pendingEpc === epc)) {
+      state.pendingEpc = null
+      changed = true
+    }
+  }
+
+  if (changed) {
     broadcast()
   }
 }
 
 export function setLastScan(scan) {
-  lastScan = { ...scan, time: new Date().toISOString() }
+  const state = currentSession()
+
+  if (state === null) {
+    console.warn('[SCAN] Belum ada sesi operator aktif, hasil tidak dikirim ke web')
+
+    return
+  }
+
+  const entry = { ...scan, time: new Date().toISOString() }
+
+  state.lastScan = entry
 
   // Riwayat sesi berjalan: dipakai halaman pemindaian agar operator
   // melihat hasil pencatatan, bukan telemetri perangkat.
-  sessionScans = [lastScan, ...sessionScans].slice(0, MAX_SESSION_SCANS)
+  state.sessionScans = [entry, ...state.sessionScans].slice(0, MAX_SESSION_SCANS)
 
-  broadcast()
+  // Satu baris scan_log tersimpan: halaman berbasis database ikut dimuat
+  // ulang, sekaligus snapshot baru dikirim ke semua browser.
+  bumpRevision()
 }
 
 export function getCommandState() {
@@ -187,7 +271,7 @@ function handleEsp32Payload(data) {
     // Pengaman: EPC yang sama di dalam jendela waktu diabaikan.
     // Dicek per EPC (bukan hanya entri terakhir), sehingga pola
     // A-B-A-B dari beberapa tag tidak lolos dedupe.
-    const isDuplicate = known !== null && nowMs - known.lastSeenMs < SERVER_DEDUPE_MS
+    const isDuplicate = known !== null && nowMs - known.lastSeenMs < dedupeWindow()
 
     if (known) {
       known.lastSeen = now
@@ -313,13 +397,27 @@ export function handleStatus(device, payload) {
   broadcast()
 }
 
-export function buildSnapshot() {
+// Single scan memakai jendela lebih pendek: operator menekan tombol untuk
+// setiap tag, jadi pembacaan ulang adalah permintaan baru, bukan pantulan.
+function dedupeWindow() {
+  return singlePending ? DEDUPE_MS_SINGLE : DEDUPE_MS_MULTI
+}
+
+export function buildSnapshot(userId) {
   const online =
     deviceStatus === 'online' &&
     latestData !== null &&
     Date.now() - new Date(latestData.lastSeen).getTime() < OFFLINE_TIMEOUT
 
+  const viewer = Number(userId)
+  const state =
+    Number.isSafeInteger(viewer) && viewer > 0 ? sessions.get(viewer) ?? null : null
+
   return {
+    seq: ++snapshotSeq,
+    startedAt: STARTED_AT,
+    revision,
+
     online,
 
     device: latestData?.device || null,
@@ -346,15 +444,21 @@ export function buildSnapshot() {
     brokerConnected,
     brokerPort: BROKER_PORT,
 
-    recordMode,
-    pendingEpc,
-    lastScan,
-    sessionScans,
+    recordMode: state?.recordMode ?? null,
+    pendingEpc: state?.pendingEpc ?? null,
+    lastScan: state?.lastScan ?? null,
+    sessionScans: state?.sessionScans ?? [],
+    sessionOwner: sessionOwner ? { ...sessionOwner } : null,
+    sessionActive: sessionOwner !== null && sessionOwner.id === viewer,
+
+    // Mode yang benar-benar dipakai gerbang (milik pemilik sesi aktif),
+    // dipakai halaman device dan ringkasan status.
+    deviceRecordMode: currentSession()?.recordMode ?? null,
 
     totalPackets,
     totalReads,
     duplicateReads,
-    dedupeWindowMs: SERVER_DEDUPE_MS,
+    dedupeWindowMs: dedupeWindow(),
 
     uniqueTagCount: tagIndex.size,
 
@@ -385,7 +489,7 @@ function setScanCommand(mode) {
   commandUpdatedAt = new Date().toISOString()
 }
 
-export function applyControl(rawMode) {
+export function applyControl(user, rawMode) {
   const mode = typeof rawMode === 'string' ? rawMode.trim().toLowerCase() : ''
 
   if (!SCAN_ACTIONS.includes(mode)) {
@@ -394,6 +498,12 @@ export function applyControl(rawMode) {
 
   if (mode === 'single' && scanMode === 'multi') {
     return { ok: false, status: 409, message: 'Hentikan multi scan sebelum single scan' }
+  }
+
+  // Menjalankan scan dari halaman device berarti mengambil alih sesi;
+  // perintah stop tidak memindahkan kepemilikan.
+  if (mode !== 'idle') {
+    sessionOwner = { id: ownerKey(user), nama: user?.nama ?? '' }
   }
 
   setScanCommand(mode)
@@ -407,7 +517,7 @@ export function applyControl(rawMode) {
 
 // Satu klik di halaman pemindaian: mode pencatatan dan perintah scan dikirim
 // bersamaan agar perangkat tidak memakai mode lama saat memindai.
-export function applyScanSession(rawMode, rawAction) {
+export function applyScanSession(user, rawMode, rawAction) {
   const mode = typeof rawMode === 'string' ? rawMode.trim().toLowerCase() : ''
   const action = typeof rawAction === 'string' ? rawAction.trim().toLowerCase() : ''
 
@@ -423,13 +533,22 @@ export function applyScanSession(rawMode, rawAction) {
     return { ok: false, status: 400, message: 'Aksi scan tidak dikenal (single/multi/idle)' }
   }
 
-  if (recordMode !== mode) {
-    setRecordMode(mode)
+  const key = ownerKey(user)
+  const state = sessionState(key)
+
+  // Operator yang menekan tombol menjadi pemilik sesi pencatatan.
+  sessionOwner = { id: key, nama: user?.nama ?? '' }
+
+  if (state.recordMode !== mode) {
+    state.recordMode = mode
+    state.pendingEpc = null
+    state.lastScan = null
+    state.sessionScans = []
   }
 
   if (action !== 'idle') {
-    sessionScans = []
-    lastScan = null
+    state.sessionScans = []
+    state.lastScan = null
 
     // Sesi baru: box yang sama boleh langsung dipindai lagi tanpa
     // tertahan jendela dedupe dari sesi sebelumnya.
@@ -440,7 +559,7 @@ export function applyScanSession(rawMode, rawAction) {
 
   setScanCommand(action)
 
-  console.log('[SCAN]', mode, action, 'seq=' + commandSeq)
+  console.log('[SCAN]', mode, action, 'seq=' + commandSeq, 'user=' + key)
 
   broadcast()
 

@@ -12,6 +12,8 @@
 - [auth.js](file://backend/lib/auth.js)
 - [errors.js](file://backend/lib/errors.js)
 - [database.js](file://backend/config/database.js)
+- [helmService.js](file://backend/lib/helmService.js)
+- [helm.js](file://backend/models/helm.js)
 - [api.js](file://frontend/src/lib/api.js)
 - [session.js](file://frontend/src/lib/session.js)
 - [helm.js](file://frontend/src/lib/helm.js)
@@ -28,12 +30,11 @@
 
 ## Update Summary
 **Changes Made**   
-- Added documentation for new POST /api/rfid/scan endpoint for RFID scanning operations with session management
-- Added documentation for new GET /api/helm/resume endpoint for helmet production tracking by product combinations
-- Enhanced RFID scanning workflow documentation with scan session capabilities
-- Updated helmet production tracking capabilities with resume data aggregation
-- Added frontend integration examples for new endpoints
-- Enhanced troubleshooting guide with new endpoint-specific debugging scenarios
+- Updated PATCH /api/helm/:id endpoint documentation to reflect optional EPC field support for label corrections
+- Updated DELETE /api/helm/:id endpoint documentation to reflect expanded deletion permissions allowing helmets in any status to be deleted
+- Enhanced error handling documentation for duplicate EPC entries in PATCH operations
+- Updated helmet registration workflow examples to include label correction scenarios
+- Added troubleshooting guidance for PATCH and DELETE operations with new behavior
 
 ## Table of Contents
 1. [Introduction](#introduction)
@@ -993,7 +994,7 @@ Expected response:
 - [helm.js:238-260](file://backend/routes/helm.js#L238-L260)
 
 ### PATCH /api/helm/:id
-Purpose: Update helmet registration details (color and variant only).
+Purpose: Update helmet registration details including optional EPC field for label corrections.
 
 - Method: PATCH
 - URL pattern: /api/helm/:id
@@ -1003,6 +1004,7 @@ Purpose: Update helmet registration details (color and variant only).
 - Request body:
   - warna_id: number — new color reference (required)
   - varian_id: number — new variant reference (required)
+  - epc: string — optional new EPC tag identifier for label corrections (max 64 chars, uppercase)
 - Response schema:
   - Content-Type: application/json
   - Success response (200):
@@ -1011,13 +1013,21 @@ Purpose: Update helmet registration details (color and variant only).
   - Error responses:
     - 400 Bad Request: Invalid ID or missing required fields
     - 404 Not Found: Helmet not found
+    - 409 Conflict: EPC already registered (when updating EPC)
     - 401 Unauthorized: Missing or invalid JWT token
     - 503 Service Unavailable: Database errors
 - Example curl:
   ```bash
+  # Update only color and variant
   curl -X PATCH -H "Authorization: Bearer YOUR_TOKEN" \
     -H "Content-Type: application/json" \
     -d '{"warna_id": 2, "varian_id": 3}' \
+    http://localhost:3000/api/helm/1
+  
+  # Update color, variant, AND EPC for label correction
+  curl -X PATCH -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"warna_id": 2, "varian_id": 3, "epc": "E200XYZ789"}' \
     http://localhost:3000/api/helm/1
   ```
 
@@ -1027,7 +1037,7 @@ Expected response:
   "status": "ok",
   "data": {
     "id": 1,
-    "epc": "E200ABC123",
+    "epc": "E200XYZ789",
     "warna_id": 2,
     "varian_id": 3,
     "status": "terdaftar",
@@ -1037,11 +1047,25 @@ Expected response:
 }
 ```
 
+Features:
+- **Optional EPC Field**: EPC can be included for label corrections or omitted for product-only updates
+- **Label Correction Support**: When EPC is provided, validates uniqueness and format constraints
+- **Flexible Updates**: Can update color, variant, and optionally EPC in a single request
+- **Enhanced Error Handling**: Improved duplicate entry detection for EPC conflicts during updates
+- **Backward Compatibility**: Existing usage patterns without EPC field continue to work
+
+Usage patterns:
+- Product correction: `{"warna_id": 2, "varian_id": 3}`
+- Label correction: `{"warna_id": 2, "varian_id": 3, "epc": "E200XYZ789"}`
+- Full update: `{"warna_id": 2, "varian_id": 3, "epc": "E200XYZ789"}`
+
+**Updated** Enhanced with optional EPC field support for label corrections and improved error handling for duplicate entries
+
 **Section sources**
 - [helm.js:262-302](file://backend/routes/helm.js#L262-L302)
 
 ### DELETE /api/helm/:id
-Purpose: Delete helmet registration (only if status is 'terdaftar').
+Purpose: Delete helmet registration with expanded permissions allowing deletion in any status.
 
 - Method: DELETE
 - URL pattern: /api/helm/:id
@@ -1057,7 +1081,6 @@ Purpose: Delete helmet registration (only if status is 'terdaftar').
   - Error responses:
     - 400 Bad Request: Invalid ID format
     - 404 Not Found: Helmet not found
-    - 409 Conflict: Helmet not in 'terdaftar' status
     - 401 Unauthorized: Missing or invalid JWT token
     - 503 Service Unavailable: Database errors
 - Example curl:
@@ -1075,6 +1098,18 @@ Expected response:
   }
 }
 ```
+
+Features:
+- **Expanded Deletion Permissions**: Helmets can now be deleted regardless of their status (terdaftar, finish_good, or keluar)
+- **No Status Restrictions**: Removed previous restriction that only allowed deletion of helmets in 'terdaftar' status
+- **Direct Deletion**: Immediate removal from database without status validation
+- **Consistent Error Handling**: Maintains standard error response format for various failure scenarios
+
+Usage patterns:
+- Any status deletion: `DELETE /api/helm/{id}`
+- Bulk deletion: Multiple DELETE requests for different helmet IDs
+
+**Updated** Expanded deletion permissions allowing helmets in any status to be deleted
 
 **Section sources**
 - [helm.js:304-324](file://backend/routes/helm.js#L304-L324)
@@ -1598,9 +1633,9 @@ ConnectSSE --> HandleEvents["Handle real-time events"]
 ```
 
 **Diagram sources**
-- [LoginPage.jsx:14-42](file://frontend/src/pages/LoginPage.jsx#L14-L42)
-- [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-L105)
-- [HelmResumeTab.jsx:108-127](file://frontend/src/components/HelmResumeTab.jsx#L108-L127)
+- [LoginPage.jsx:14-42](file://frontend/src/pages/LoginPage.jsx#L14-42)
+- [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-105)
+- [HelmResumeTab.jsx:108-127](file://frontend/src/components/HelmResumeTab.jsx#L108-127)
 
 ### Dashboard Analytics Integration
 The dashboard components now fetch summary statistics, trend data, and resume data for comprehensive production analytics with timezone-aware processing.
@@ -1627,10 +1662,10 @@ ProductBreakdown --> CompositionBars["Visual Composition Bars"]
 ```
 
 **Diagram sources**
-- [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-L105)
-- [HelmResumeTab.jsx:80-127](file://frontend/src/components/HelmResumeTab.jsx#L80-L127)
-- [helm.js:72-84](file://frontend/src/lib/helm.js#L72-L84)
-- [TrendChart.jsx:76-227](file://frontend/src/components/TrendChart.jsx#L76-L227)
+- [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-105)
+- [HelmResumeTab.jsx:80-127](file://frontend/src/components/HelmResumeTab.jsx#L80-127)
+- [helm.js:72-84](file://frontend/src/lib/helm.js#L72-84)
+- [TrendChart.jsx:76-227](file://frontend/src/components/TrendChart.jsx#L76-227)
 
 ### RFID Scan Session Integration
 The scan page now uses the new /api/rfid/scan endpoint for coordinated scanning operations.
@@ -1651,9 +1686,9 @@ BroadcastUpdate --> UpdateUI["Update UI with new state"]
 ```
 
 **Diagram sources**
-- [rfid.js:98-120](file://backend/routes/rfid.js#L98-L120)
-- [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-L448)
-- [rfid.js:11-14](file://frontend/src/lib/rfid.js#L11-L14)
+- [rfid.js:98-120](file://backend/routes/rfid.js#L98-120)
+- [rfidStore.js:410-448](file://backend/lib/rfidStore.js#L410-448)
+- [rfid.js:11-14](file://frontend/src/lib/rfid.js#L11-14)
 
 ### Registration Flow
 User registration with form validation and API integration.
@@ -1672,7 +1707,7 @@ ShowSuccess --> RedirectLogin["Redirect to Login"]
 ```
 
 **Diagram sources**
-- [RegisterPage.jsx:19-53](file://frontend/src/pages/RegisterPage.jsx#L19-L53)
+- [RegisterPage.jsx:19-53](file://frontend/src/pages/RegisterPage.jsx#L19-53)
 
 ### Session Management
 The frontend uses localStorage to persist authentication tokens and user data with automatic SSE connection handling.
@@ -1689,14 +1724,14 @@ Key features:
 - **Enhanced**: RFID scan session coordination with single-request mode switching and scan actions
 
 **Section sources**
-- [LoginPage.jsx:1-110](file://frontend/src/pages/LoginPage.jsx#L1-L110)
-- [RegisterPage.jsx:1-175](file://frontend/src/pages/RegisterPage.jsx#L1-L175)
-- [session.js:1-20](file://frontend/src/lib/session.js#L1-L20)
-- [api.js:1-37](file://frontend/src/lib/api.js#L1-L37)
-- [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-L39)
-- [helm.js:72-84](file://frontend/src/lib/helm.js#L72-L84)
-- [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-L105)
-- [HelmResumeTab.jsx:108-127](file://frontend/src/components/HelmResumeTab.jsx#L108-L127)
+- [LoginPage.jsx:1-110](file://frontend/src/pages/LoginPage.jsx#L1-110)
+- [RegisterPage.jsx:1-175](file://frontend/src/pages/RegisterPage.jsx#L1-175)
+- [session.js:1-20](file://frontend/src/lib/session.js#L1-20)
+- [api.js:1-37](file://frontend/src/lib/api.js#L1-37)
+- [rfid.js:1-39](file://frontend/src/lib/rfid.js#L1-39)
+- [helm.js:72-84](file://frontend/src/lib/helm.js#L72-84)
+- [OverviewTab.jsx:72-105](file://frontend/src/components/OverviewTab.jsx#L72-105)
+- [HelmResumeTab.jsx:108-127](file://frontend/src/components/HelmResumeTab.jsx#L108-127)
 
 ## Security Considerations
 
@@ -1719,6 +1754,7 @@ Key features:
 - Master data validation with configurable maximum lengths
 - **Enhanced**: Trend parameter validation with strict range checking (hari: 1-90, offset: -840 to 840)
 - **Enhanced**: RFID scan session parameter validation for recording modes and scan actions
+- **Enhanced**: PATCH endpoint EPC validation for label corrections with optional field support
 
 ### Database Security
 - Sequelize ORM used for parameterized queries
@@ -1727,6 +1763,7 @@ Key features:
 - Foreign key constraint protection for master data deletion
 - **Enhanced**: Timezone-safe date queries with DATE_ADD for trend calculations
 - **Enhanced**: Product resume aggregation with proper JOIN operations
+- **Enhanced**: EPC uniqueness validation for PATCH operations with improved duplicate detection
 
 ### Authentication Middleware
 - All operational endpoints protected by requireAuth middleware
@@ -1735,11 +1772,11 @@ Key features:
 - User context injection into request objects
 
 **Section sources**
-- [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
-- [auth.js:9-19](file://backend/routes/auth.js#L9-L19)
-- [users.js:23-63](file://backend/routes/users.js#L23-L63)
-- [master.js:11-23](file://backend/routes/master.js#L11-L23)
-- [helm.js:185-191](file://backend/routes/helm.js#L185-L191)
+- [auth.js:1-31](file://backend/lib/auth.js#L1-31)
+- [auth.js:9-19](file://backend/routes/auth.js#L9-19)
+- [users.js:23-63](file://backend/routes/users.js#L23-63)
+- [master.js:11-23](file://backend/routes/master.js#L11-23)
+- [helm.js:185-191](file://backend/routes/helm.js#L185-191)
 - [rfid.js:17](file://backend/routes/rfid.js#L17)
 
 ## Error Handling Patterns
@@ -1780,12 +1817,13 @@ All API endpoints follow a consistent error response format:
 - Master data reference errors: 400 Bad Request
 - Status-based deletion restrictions: 409 Conflict
 - **Enhanced**: Trend parameter validation errors: 400 Bad Request (invalid hari or offset)
+- **Enhanced**: PATCH endpoint duplicate EPC detection with improved error handling for label corrections
 
 **Section sources**
-- [errors.js:1-20](file://backend/lib/errors.js#L1-L20)
-- [users.js:94-167](file://backend/routes/users.js#L94-L167)
-- [rfid.js:73-139](file://backend/routes/rfid.js#L73-L139)
-- [helm.js:185-191](file://backend/routes/helm.js#L185-L191)
+- [errors.js:1-20](file://backend/lib/errors.js#L1-20)
+- [users.js:94-167](file://backend/routes/users.js#L94-167)
+- [rfid.js:73-139](file://backend/routes/rfid.js#L73-139)
+- [helm.js:185-191](file://backend/routes/helm.js#L185-191)
 
 ## Troubleshooting Guide
 
@@ -1854,6 +1892,16 @@ All API endpoints follow a consistent error response format:
   - **Solution**: Verify warna_id and varian_id exist in master tables
   - **Debug**: Check master data endpoints for available options
 
+- **Issue**: PATCH endpoint returns duplicate EPC error
+  - **Solution**: Check if the new EPC already exists in another helmet record
+  - **Debug**: Query helmets by EPC pattern to identify conflicts
+  - **Debug**: Verify EPC format and uniqueness constraints
+
+- **Issue**: DELETE endpoint fails unexpectedly
+  - **Solution**: Verify helmet ID is valid and exists in database
+  - **Debug**: Check helmet existence before attempting deletion
+  - **Debug**: Note that helmets can now be deleted in any status
+
 #### API Request Failures
 - **Issue**: CORS errors in development
   - **Solution**: Configure Vite dev server proxy for /api routes
@@ -1884,13 +1932,15 @@ All API endpoints follow a consistent error response format:
 - Test SSE connections in browser developer tools
 - **Enhanced**: Test summary, trend, and resume endpoints with various timezone offsets for accurate dashboard functionality
 - **Enhanced**: Test RFID scan session endpoint with different mode and action combinations
+- **Enhanced**: Test PATCH endpoint with optional EPC field for label correction scenarios
+- **Enhanced**: Test DELETE endpoint with helmets in different statuses to verify expanded permissions
 
 **Section sources**
-- [database.js:28-45](file://backend/config/database.js#L28-L45)
-- [app.js:32-36](file://backend/app.js#L32-L36)
-- [auth.js:1-31](file://backend/lib/auth.js#L1-L31)
-- [helm.js:185-191](file://backend/routes/helm.js#L185-L191)
-- [rfid.js:98-120](file://backend/routes/rfid.js#L98-L120)
+- [database.js:28-45](file://backend/config/database.js#L28-45)
+- [app.js:32-36](file://backend/app.js#L32-36)
+- [auth.js:1-31](file://backend/lib/auth.js#L1-31)
+- [helm.js:185-191](file://backend/routes/helm.js#L185-191)
+- [rfid.js:98-120](file://backend/routes/rfid.js#L98-120)
 
 ## Conclusion
 The API system provides a comprehensive foundation for RFID operations with enhanced scan session capabilities, helmet registration workflows with resume tracking, master data management, audit log access, and production analytics with robust security measures, proper error handling, and production-ready health monitoring. The JWT-based authentication ensures secure stateless sessions, while the real-time SSE streaming enables live dashboard updates without polling overhead. Advanced analytics endpoints provide timezone-aware production statistics, trend visualization, and per-product resume tracking for comprehensive dashboard insights.
@@ -1906,6 +1956,8 @@ Key features implemented:
 - **Audit Logging**: Scan history tracking with filtering and pagination capabilities
 - **Real-Time Streaming**: Server-Sent Events for live dashboard updates with automatic reconnection
 - **Production Security**: JWT authentication, input validation, and comprehensive error handling
+- **Enhanced PATCH Operations**: Optional EPC field support for label corrections with improved duplicate detection
+- **Expanded Deletion Permissions**: Helmets can now be deleted regardless of their status for flexible data management
 
 For production deployment, consider implementing:
 - Rate limiting for authentication and critical endpoints
@@ -1922,3 +1974,5 @@ For production deployment, consider implementing:
 - **Enhanced**: Connection pooling optimization for high-concurrency scenarios
 - **Enhanced**: Scan session rate limiting to prevent device overload
 - **Enhanced**: Product resume query optimization for large datasets
+- **Enhanced**: PATCH endpoint caching for label correction operations
+- **Enhanced**: Deletion permission auditing for compliance tracking

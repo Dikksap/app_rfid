@@ -3,6 +3,7 @@ import { Navigate, NavLink, useLocation, useNavigate, useOutlet } from 'react-ro
 import { AnimatePresence, motion } from 'motion/react'
 import {
   Boxes,
+  Cable,
   CircleAlert,
   HardHat,
   LayoutDashboard,
@@ -103,7 +104,7 @@ function ShellLayout({ session }) {
   // Elemen route ditangkap per render agar konten yang keluar tetap
   // memakai elemen lama saat transisi AnimatePresence berjalan.
   const outlet = useOutlet()
-  const { snapshot, error, busy, updatedAt, retry } = useRfid()
+  const { snapshot, error, busy, live, updatedAt, retry } = useRfid()
   const [navOpen, setNavOpen] = useState(false)
   const [navCollapsed, setNavCollapsed] = useState(readNavCollapsed)
   const [compactViewport, setCompactViewport] = useState(
@@ -155,6 +156,7 @@ function ShellLayout({ session }) {
     NAV_ITEMS[0]
   const updatedLabel = updatedAt ? clockFormatter.format(updatedAt) : null
   const devicePage = location.pathname === '/device'
+  const scanPage = location.pathname.startsWith('/pindai/')
 
   function handleLogout() {
     clearSession()
@@ -291,30 +293,46 @@ function ShellLayout({ session }) {
             <p className="shell__subtitle">{activeItem.hint}</p>
           </div>
 
-          {/* Status perangkat hanya tampil di halaman Daftar device agar
-              halaman pemindaian tetap satu klik tanpa telemetri. */}
-          {devicePage ? (
-            <div className="shell__status">
-              {updatedLabel ? (
-                <span className="monitor-status__meta">Diperbarui {updatedLabel}</span>
-              ) : null}
+          {/* Status live selalu tampil agar operator tahu datanya mengalir;
+              detail perangkat hanya di Daftar device dan halaman pemindaian. */}
+          <div className="shell__status">
+            {devicePage && updatedLabel ? (
+              <span className="monitor-status__meta">Diperbarui {updatedLabel}</span>
+            ) : null}
 
-              <span className={`status-pill status-pill--${snapshot.brokerConnected ? 'online' : 'warn'}`}>
-                {snapshot.brokerConnected ? (
-                  <Wifi className="icon" aria-hidden="true" />
-                ) : (
-                  <WifiOff className="icon" aria-hidden="true" />
-                )}
-                Broker MQTT
-              </span>
+            <span
+              className={`status-pill status-pill--${live ? 'online' : 'warn'}`}
+              title={
+                live
+                  ? 'Data realtime lewat SSE'
+                  : 'SSE terputus, snapshot diambil berkala lewat HTTP'
+              }
+            >
+              {live ? (
+                <Wifi className="icon" aria-hidden="true" />
+              ) : (
+                <WifiOff className="icon" aria-hidden="true" />
+              )}
+              {live ? 'Live' : 'Polling'}
+            </span>
 
+            {devicePage || scanPage ? (
               <span className={`status-pill status-pill--${snapshot.online ? 'online' : 'warn'}`}>
                 <Radio className="icon" aria-hidden="true" />
                 Gerbang UHF
                 <span className="status-pill__meta">{snapshot.online ? 'online' : 'offline'}</span>
               </span>
-            </div>
-          ) : null}
+            ) : null}
+
+            {devicePage ? (
+              <span
+                className={`status-pill status-pill--${snapshot.brokerConnected ? 'online' : 'warn'}`}
+              >
+                <Cable className="icon" aria-hidden="true" />
+                Broker MQTT
+              </span>
+            ) : null}
+          </div>
         </header>
 
         <main className="shell__content">

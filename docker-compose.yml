@@ -48,6 +48,8 @@ services:
       MQTT_URL: mqtt://mqtt:1883
       MQTT_TOPIC_BASE: ${MQTT_TOPIC_BASE:-rsv/rfid}
       RFID_OFFLINE_TIMEOUT_MS: ${RFID_OFFLINE_TIMEOUT_MS:-15000}
+      RFID_DEDUPE_MS: ${RFID_DEDUPE_MS:-10000}
+      RFID_DEDUPE_MS_SINGLE: ${RFID_DEDUPE_MS_SINGLE:-1000}
     volumes:
       - ./backend:/app
       - backend_node_modules:/app/node_modules

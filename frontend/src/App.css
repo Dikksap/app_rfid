@@ -736,7 +736,8 @@ h1 {
   letter-spacing: 0;
 }
 
-.monitor-actions {
+/* Baris tombol aksi yang dipakai bersama halaman device dan pemindaian. */
+.button-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);

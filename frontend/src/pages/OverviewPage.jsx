@@ -9,7 +9,7 @@ function OverviewPage() {
   return (
     <OverviewTab
       snapshot={snapshot}
-      refreshKey={snapshot.lastScan?.time ?? ''}
+      refreshKey={snapshot.revision}
       onOpenData={() => navigate('/data-helm')}
     />
   )

@@ -92,9 +92,9 @@ ESP32 mengirim data ke broker `mqtt` di port `1883` (host), lalu backend berlang
 | `rsv/rfid/<device>/status` | perangkat ke broker | `online` / `offline` (last will) |
 | `rsv/rfid/<device>/cmd` | backend ke perangkat | `{ mode, single, seq }`, retained QoS 1 |
 
-Konfigurasi broker ada di `mqtt/mosquitto.conf` (anonim, tanpa persistence). Backend terhubung lewat env `MQTT_URL` (`mqtt://mqtt:1883` di Compose, `mqtt://127.0.0.1:1883` tanpa Docker) dan `MQTT_TOPIC_BASE` (default `rsv/rfid`).
+Konfigurasi broker ada di `mqtt/mosquitto.conf` (anonim, tanpa persistence). Backend terhubung lewat env `MQTT_URL` (`mqtt://mqtt:1883` di Compose, `mqtt://127.0.0.1:1883` tanpa Docker) dan `MQTT_TOPIC_BASE` (default `rsv/rfid`). Pembacaan EPC yang sama dianggap duplikat selama `RFID_DEDUPE_MS` (default `10000` milidetik, dipakai multi scan) atau `RFID_DEDUPE_MS_SINGLE` (default `1000` milidetik, dipakai single scan) sejak pembacaan terakhir tag itu.
 
-Statistik tag unik, riwayat pembacaan, dan status kontrol scan disimpan di memori proses backend, sehingga hilang saat backend restart. IP perangkat diambil dari field `ip` pada payload telemetry; bila perangkat tidak mengirimkannya halaman **Daftar device** menampilkan `-`. Hasil pencatatan pada sesi berjalan (`sessionScans`, maksimal 50) ikut dikirim lewat snapshot agar halaman pemindaian bisa menampilkannya.
+Statistik tag unik, riwayat pembacaan, dan status kontrol scan disimpan di memori proses backend, sehingga hilang saat backend restart. IP perangkat diambil dari field `ip` pada payload telemetry; bila perangkat tidak mengirimkannya halaman **Daftar device** menampilkan `-`. Hasil pencatatan pada sesi berjalan (`sessionScans`, maksimal 50) ikut dikirim lewat snapshot agar halaman pemindaian bisa menampilkannya. Mode pencatatan dan hasil sesi disimpan per operator (klaim `sub` JWT), jadi dua browser tidak saling menghapus riwayat. Snapshot membawa `seq` dan `startedAt` supaya frame lama tidak menimpa frame baru, serta `revision` yang naik setiap ada tulisan `scan_log`/`helm` sehingga halaman Data helm dan Ringkasan ikut memuat ulang. Bila stream SSE terputus, frontend mengambil snapshot lewat HTTP tiap 5 detik dan topbar menampilkan pill `Polling`.
 
 ## Pencatatan helm
 

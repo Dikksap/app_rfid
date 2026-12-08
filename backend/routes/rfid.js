@@ -16,19 +16,23 @@ const router = Router()
 
 router.use(requireAuth)
 
-const sseClients = new Set()
+const sseClients = new Map()
 const SSE_PING_MS = 20000
 
 // Setiap perubahan state di store didorong ke semua browser yang
-// membuka EventSource, jadi dashboard tidak perlu polling.
-subscribe((snapshot) => {
-  if (sseClients.size === 0) {
-    return
-  }
+// membuka EventSource, jadi dashboard tidak perlu polling. Snapshot dibangun
+// per operator karena mode dan hasil sesi berbeda tiap user.
+subscribe(() => {
+  const frames = new Map()
 
-  const frame = 'data: ' + JSON.stringify(snapshot) + '\n\n'
+  for (const [client, userId] of sseClients) {
+    let frame = frames.get(userId)
 
-  for (const client of sseClients) {
+    if (frame === undefined) {
+      frame = 'data: ' + JSON.stringify(buildSnapshot(userId)) + '\n\n'
+      frames.set(userId, frame)
+    }
+
     try {
       client.write(frame)
     } catch {
@@ -39,7 +43,7 @@ subscribe((snapshot) => {
 
 export function startSsePing() {
   const timer = setInterval(() => {
-    for (const client of sseClients) {
+    for (const client of sseClients.keys()) {
       client.write(': ping\n\n')
     }
   }, SSE_PING_MS)
@@ -47,9 +51,9 @@ export function startSsePing() {
   timer.unref()
 }
 
-router.get('/data', (_request, response) => {
+router.get('/data', (request, response) => {
   response.set('Cache-Control', 'no-store')
-  response.json(buildSnapshot())
+  response.json(buildSnapshot(request.user.id))
 })
 
 router.get('/events', (request, response) => {
@@ -61,9 +65,9 @@ router.get('/events', (request, response) => {
   })
 
   response.write('retry: 2000\n\n')
-  response.write('data: ' + JSON.stringify(buildSnapshot()) + '\n\n')
+  response.write('data: ' + JSON.stringify(buildSnapshot(request.user.id)) + '\n\n')
 
-  sseClients.add(response)
+  sseClients.set(response, request.user.id)
 
   request.on('close', () => {
     sseClients.delete(response)
@@ -71,8 +75,8 @@ router.get('/events', (request, response) => {
 })
 
 router.post('/control', (request, response) => {
-  const result = applyControl(request.body?.mode)
-  const snapshot = buildSnapshot()
+  const result = applyControl(request.user, request.body?.mode)
+  const snapshot = buildSnapshot(request.user.id)
 
   if (!result.ok) {
     return response.status(result.status).json({
@@ -98,7 +102,7 @@ router.post('/control', (request, response) => {
 // Satu klik dari halaman pemindaian: mode pencatatan dan perintah scan
 // dikirim sekaligus agar perangkat tidak memakai mode lama.
 router.post('/scan', (request, response) => {
-  const result = applyScanSession(request.body?.mode, request.body?.action)
+  const result = applyScanSession(request.user, request.body?.mode, request.body?.action)
 
   if (!result.ok) {
     return fail(response, result.status, result.message)
@@ -106,7 +110,7 @@ router.post('/scan', (request, response) => {
 
   publishCommand()
 
-  const snapshot = buildSnapshot()
+  const snapshot = buildSnapshot(request.user.id)
 
   response.json({
     status: 'ok',
@@ -127,7 +131,7 @@ router.post('/mode', (request, response) => {
     return fail(response, 400, `Mode tidak dikenal (${RECORD_MODES.join('/')})`)
   }
 
-  setRecordMode(mode)
+  setRecordMode(request.user, mode)
 
   response.json({ status: 'ok', data: { mode } })
 })

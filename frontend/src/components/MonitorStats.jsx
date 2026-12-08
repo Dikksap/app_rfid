@@ -52,7 +52,7 @@ function MonitorStats({ snapshot, busy, onControl, onReset }) {
         <Stat label="IP ESP32" value={snapshot.ip || '-'} mono />
       </motion.div>
 
-      <div className="monitor-actions">
+      <div className="button-row">
         <button
           type="button"
           className="button button--primary"

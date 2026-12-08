@@ -184,7 +184,9 @@ function OverviewTab({ snapshot, refreshKey, onOpenData }) {
               {snapshot.brokerConnected ? `Terhubung (${snapshot.brokerPort})` : 'Terputus'}
             </InfoRow>
             <InfoRow icon={SlidersHorizontal} label="Mode pencatatan">
-              {snapshot.recordMode ? MODE_LABELS[snapshot.recordMode] : 'Belum dipilih'}
+              {snapshot.deviceRecordMode
+                ? MODE_LABELS[snapshot.deviceRecordMode]
+                : 'Belum dipilih'}
             </InfoRow>
           </dl>
 

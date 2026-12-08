@@ -51,7 +51,7 @@ function DevicePanels({ snapshot, busy, onControl, onReset }) {
           <InfoRow label="Device" value={snapshot.device} />
           <InfoRow
             label="Mode pencatatan"
-            value={snapshot.recordMode ? MODE_LABELS[snapshot.recordMode] : 'Belum dipilih'}
+            value={snapshot.deviceRecordMode ? MODE_LABELS[snapshot.deviceRecordMode] : 'Belum dipilih'}
           />
           <InfoRow label="Terakhir terhubung" value={formatTime(snapshot.lastSeen)} />
         </dl>

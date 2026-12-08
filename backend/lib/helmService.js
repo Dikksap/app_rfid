@@ -93,8 +93,10 @@ async function decide(mode, epc) {
 export async function processScan({ epc, deviceId }) {
   const mode = getRecordMode()
 
+  // Tanpa sesi operator aktif tidak ada halaman yang menunggu hasil ini,
+  // dan scan_log.mode tidak boleh kosong.
   if (!mode) {
-    setLastScan({ epc, mode: null, hasil: 'ditolak', keterangan: 'Mode pencatatan belum dipilih', helm: null })
+    console.warn('[HELM]', epc, 'diabaikan - belum ada mode pencatatan aktif')
 
     return
   }

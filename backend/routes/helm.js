@@ -3,7 +3,7 @@ import { col, fn, literal, Op } from 'sequelize'
 import { requireAuth } from '../lib/auth.js'
 import { fail, failFromError } from '../lib/errors.js'
 import { findHelmById, HELM_INCLUDE } from '../lib/helmService.js'
-import { clearPendingEpc } from '../lib/rfidStore.js'
+import { bumpRevision, clearPendingEpc } from '../lib/rfidStore.js'
 import { Helm, HELM_STATUS, Varian, Warna } from '../models/index.js'
 
 const router = Router()
@@ -252,6 +252,7 @@ router.post('/', async (request, response) => {
     const helm = await Helm.create({ epc, warnaId, varianId, registeredBy: request.user.id || null })
 
     clearPendingEpc(epc)
+    bumpRevision()
 
     response.status(201).json({ status: 'ok', data: await findHelmById(helm.id) })
   } catch (error) {
@@ -295,6 +296,8 @@ router.patch('/:id', async (request, response) => {
 
     await helm.update(changes)
 
+    bumpRevision()
+
     response.json({ status: 'ok', data: await findHelmById(id) })
   } catch (error) {
     failFromError(response, error, { conflict: 'EPC sudah terdaftar' })
@@ -316,6 +319,8 @@ router.delete('/:id', async (request, response) => {
     }
 
     await helm.destroy()
+
+    bumpRevision()
 
     response.json({ status: 'ok', data: { id } })
   } catch (error) {
