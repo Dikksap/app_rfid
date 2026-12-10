@@ -47,7 +47,7 @@ let lastDuplicateLogAt = 0
 // Kontrol scan dari dashboard
 let scanMode = 'idle'
 let singlePending = false
-let commandSeq = 0
+let commandSeq = Math.floor(Date.now() / 1000)
 let commandUpdatedAt = null
 let lastCommandResult = ''
 
